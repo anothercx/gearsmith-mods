@@ -209,30 +209,74 @@ saves, achievements or statistics.
   (attack, hold attack, skill), which already map to every pad; never add
   a control only a mouse or keyboard can press.
 
-## Load, test, debug in the shipped game
+## Check and test with the shipped game (no source needed)
 
-1. Put the mod folder (without `reference/`) in the game's user mods folder:
+The game itself is the test tool. Both commands need game version 1.0.3 or
+later (the first update after 1.0.2); on older versions only step 3 works.
+
+1. **Automatic check, for agents.** Run the game headless on the mod folder.
+   It validates the manifest, references, assets and every `.sgd` script with
+   the real loader, then installs the content and builds the first map of
+   each challenge. It writes a JSON report and quits:
+
+   ```
+   "<Steam>/steamapps/common/GEARSMITH/GEARSMITH.exe" --headless -- --mod-check=C:/path/to/your-mod --mod-check-out=C:/path/to/report.json
+   ```
+
+   Exit code 0 = passed, 1 = failed, 2 = wrong folder. In the report:
+   `ok`, `problems` (each `{mod, file, issue}`), `results` (per challenge:
+   the map size, monster count, what was installed), `game_version`,
+   `supported_api_versions`. Fix every problem and run it again until `ok` is
+   true. On Linux the program is `GEARSMITH.x86_64`, on macOS
+   `GEARSMITH.app/Contents/MacOS/GEARSMITH`.
+2. **Play your working folder directly** (no copying):
+   `GEARSMITH.exe -- --mod=C:/path/to/your-mod`. Only that folder's mods are
+   loaded and switched on; the player's own mod choices are not touched.
+3. **Or copy it in** (without `reference/`) to the user mods folder:
    Windows `%APPDATA%\Godot\app_userdata\GEARSMITH\mods\<your-mod>\`,
    Linux `~/.local/share/godot/app_userdata/GEARSMITH/mods/`,
-   macOS `~/Library/Application Support/Godot/app_userdata/GEARSMITH/mods/`.
-2. Title screen -> Mods. Press R to rescan after every change. The demo
-   build cannot load mods.
-3. If the entry says "unavailable", read the orange lines in its
-   description. Common ones: `duplicate id` (a second copy with the same id,
-   for example a local copy plus a Workshop subscription: remove one),
-   a missing file path, a number out of range, an unknown `@ref`.
-4. Enable it, start its challenge, and play the whole thing with keyboard
-   and mouse and again with a gamepad. Check every move hits alone, runes
-   (an element rune and an action rune like Fire Wall) trigger from it, and
-   the room is clean afterwards.
-5. Co-op: host and guest need the same mod id, version and identical
+   macOS `~/Library/Application Support/Godot/app_userdata/GEARSMITH/mods/`,
+   then title screen -> Mods, press R to rescan. The demo cannot load mods.
+4. The Mods page shows the same problems in orange under the description.
+   Common ones: `duplicate id` (a second copy with the same id, for example a
+   local copy plus a Workshop subscription: remove one), a missing file, a
+   number out of range, an unknown `@ref`.
+5. Play the whole challenge with keyboard and mouse and again with a gamepad.
+   Check every move hits alone, runes (an element rune and an action rune
+   like Fire Wall) trigger from it, and the room is clean afterwards. An agent
+   cannot judge feel or looks from the JSON report: ask a person to play it.
+6. Co-op: host and guest need the same mod id, version and identical
    content. Play one challenge together; the guest must see every move,
    warning and effect the host sees.
-6. Turn the mod off and check the base game is unchanged.
+7. Turn the mod off and check the base game is unchanged.
+
+## When the API does not have what you need
+
+Do not fake it with a hack the sandbox will block, and do not invent a
+function. Send one request so the developers know what to add, then build
+the rest of the mod without that part:
+
+```
+python tools/request-api.py --title "Read a foe's shield" \
+  --need "My school deals more damage to shielded foes, but scripts cannot see shields." \
+  --kind function --example "api.foe_shield(foe_id) -> float" \
+  --mod-id yourname.your_mod --api 4 --agent claude-code
+```
+
+`--kind` is `function`, `hook`, `manifest`, `asset` or `other`. One request per
+missing thing (5 a minute at most; there is a daily cap for everyone). Tell
+the person you are working for what you requested. `--dry-run` prints it
+without sending.
 
 ## Publishing
 
-Upload goes through the game's Steam Workshop tool. Before an upload: raise
-`version`, fill every language row, keep the cover under its limits, and
-commit the mod's source and `reference/` to this repo (official mods under
-`mods/`, community mods under `community/`).
+From game version 1.0.3: open the Mods page, select your mod (it must be a
+folder in the user mods folder), choose "Upload to Workshop" and start. The
+first upload creates a private item; later uploads of the same mod update
+it. Set it to Public on its Steam page when it is ready (accept the Workshop
+agreement there if Steam asks). The upload needs a `cover` and an id that
+does not start with `gearsmith.`.
+
+Before an upload: raise `version`, fill every language row, run the check
+above, and commit the mod's source and `reference/` to this repo (official
+mods under `mods/`, community mods under `community/`).

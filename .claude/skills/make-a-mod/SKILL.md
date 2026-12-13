@@ -68,8 +68,15 @@ Keep per-frame work small.
 
 ## 6. Test in the shipped game
 
-Load it from the user mods folder, press R on the Mods page, read any orange
-problem lines, then play the whole challenge:
+Run the game's own check until it passes (command and report fields in
+`gearsmith-mod-api`):
+
+```
+GEARSMITH.exe --headless -- --mod-check=<mod folder> --mod-check-out=<report.json>
+```
+
+Then play it (`GEARSMITH.exe -- --mod=<mod folder>`, or copy it into the user
+mods folder and press R on the Mods page):
 
 - keyboard and mouse, then gamepad, start to finish;
 - each move alone on a fresh foe; with an element rune and with Fire Wall
@@ -78,10 +85,14 @@ problem lines, then play the whole challenge:
 - co-op with a second machine: the guest sees every move, warning and effect;
 - mod switched off: the base game is unchanged.
 
-Write what you tested and what you did not into `reference/design.md`.
+An agent can run the check itself; feel, looks and co-op need a person
+playing. Write what was tested and what was not into `reference/design.md`.
+
+If the API is missing something the design needs, send a request with
+`tools/request-api.py` and build the rest without it.
 
 ## 7. Release
 
-Raise `version`, then commit the mod folder (with `reference/`) here: official
-mods in `mods/`, community mods in `community/`. Workshop uploads go through
-the game's Workshop tool.
+Raise `version`, run the check again, upload from the game's Mods page
+("Upload to Workshop", private first), and commit the mod folder (with
+`reference/`) here: official mods in `mods/`, community mods in `community/`.
