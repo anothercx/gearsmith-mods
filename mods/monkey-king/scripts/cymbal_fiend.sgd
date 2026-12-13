@@ -1,0 +1,353 @@
+uses GearsmithMonster
+## 金铙妖 (cymbal fiend), the monster of the official example mod
+## "monkey-king", sandboxed (Mod API 4; the GDScript original is
+## cymbal_fiend.gd in git history before 2026-11-19,
+## reference/design.md 新怪). A pair of copper
+## cymbals closed round one eye. It floats a little off the ground and moves
+## by clapping: each clap pushes it on, between claps it glides.
+## What it asks of the player: step out of the ring, or break out.
+##   扣 (trap): with a hero within `trap_reach` it hops over them; a solid
+##      ring on the ground marks where it lands (`trap_warn` s, the warning
+##      colour turning hot). Caught inside, the hero takes `dome_damage` and
+##      is shut in a copper dome for `dome_time` s: free to move, but not
+##      out, and other monsters hit as usual. `dome_hits` blows on the fiend
+##      (it is the dome) break it early and daze it `break_stun` s. A trap
+##      that catches nobody dazes it `miss_stun` s.
+##   震 (clang): close in, the cymbals strike together: a ring runs out to
+##      `shake_radius` and shoves (`shake_push`) with a light `shake_damage`.
+## Each hook gets the monster as `me` and gives it back changed (mods_sdk/
+## gearsmith_monster.sgd). Its own state is plain fields on it (`dome_t`,
+## `dome_at`, `dome_slot`, `dome_hits`, `cf_*`), which every co-op client
+## gets with the monster and draws. Each machine keeps its own hero inside
+## (api.fence_hero from update on the host and from draw everywhere), so a
+## caught guest is held on its own screen, no rubber band.
+## Numbers: the manifest's `numbers` (api.number).
+
+const SQUASH := .6                 # ground rings are ellipses, like every ground ring
+const COPPER := Color("e29246")
+const COPPER_DARK := Color("823420")
+const COPPER_LIGHT := Color("face82")
+const VERDIGRIS := Color("4ad6aa")
+const INK := Color("0d0b10")
+## How far the clap's push carries in a stroke (x speed), and the glide.
+const STROKE := 2.4
+const GLIDE := .25
+const STROKE_SHARE := .35          # of each clap cycle
+
+var api: GearsmithApi
+var _out := PackedFloat32Array()
+
+func mod_init(granted: GearsmithApi) -> void:
+	api = granted
+
+func _n(key: String) -> float:
+	return api.number(key)
+
+## Damage over time does not break the dome.
+static func _steady(kind: String) -> bool:
+	return kind == "fire" or kind == "poison" or kind == "bleed"
+
+func settle(me: Dictionary) -> Dictionary:
+	me.dome_t = 0.0
+	me.dome_slot = -1
+	me.dome_hits = 0
+	me.cf_t = 0.0
+	me.cf_shake = _n("first")
+	me.cf_phase = randf()
+	me.cf_wave = 0.0
+	me.wait = _n("first")
+	return me
+
+func _choose(me: Dictionary, distance: float) -> String:
+	if float(me.wait) > 0 or float(me.blind) > 0:
+		return ""
+	var foe: Dictionary = me.target
+	if not foe.alive:
+		return ""
+	if distance < _n("shake_reach") and float(me.get("cf_shake", 0.0)) <= 0:
+		return "shake"
+	if distance <= _n("trap_reach") and not _domed(int(foe.slot)) and api.line_clear(me.position, foe.position):
+		return "trap"
+	return ""
+
+func _begin(me: Dictionary, move: String) -> void:
+	var foe: Dictionary = me.target
+	me.move = move
+	me.shown = true
+	api.face_left(int(me.id), Vector2(foe.position).x < Vector2(me.position).x)
+	if move == "trap":
+		me.cf_from = me.position
+		me.cf_at = api.nearest_floor(foe.position)
+		me.cf_total = api.windup(_n("trap_warn"))
+		me.wait = api.interval(_n("interval"))
+		api.game_sound("swing", -18, .6)
+	else:
+		me.cf_total = api.windup(_n("shake_warn"))
+		me.cf_shake = _n("shake_every")
+		me.wait = api.interval(_n("interval")) * .6
+		api.game_sound("swing", -20, 1.3)
+	me.cf_t = me.cf_total
+
+## Stunned, frozen or knocked about: the move is lost, the dome opens.
+func interrupt(me: Dictionary) -> Dictionary:
+	me.cf_t = 0.0
+	me.move = ""
+	if float(me.get("dome_t", 0.0)) > 0:
+		_open(me, false)
+	return me
+
+func update(me: Dictionary, delta: float) -> Dictionary:
+	var id := int(me.id)
+	me.cf_shake = float(me.get("cf_shake", 0.0)) - delta
+	if float(me.get("cf_wave", 0.0)) > 0:
+		me.cf_wave = float(me.cf_wave) - delta
+	if float(me.get("dome_t", 0.0)) > 0:
+		me.dome_t = float(me.dome_t) - delta
+		me.position = me.dome_at
+		# The cymbals are the dome's crown: the fiend sits on its top.
+		_pose(me, "attack", 1, _dome_height() - 10.0)
+		hold_in(me)
+		if float(me.dome_t) <= 0:
+			_open(me, false)
+		return me
+	if float(me.get("cf_t", 0.0)) > 0:
+		me.cf_t = float(me.cf_t) - delta
+		var t := _progress(me)
+		if str(me.move) == "trap":
+			# The hop: out along an arc, landing on the ring as it closes.
+			var eased := 1.0 - (1.0 - t) * (1.0 - t)
+			me.position = Vector2(me.cf_from).lerp(me.cf_at, eased)
+			_pose(me, "attack", 0, sin(t * PI) * _n("trap_hop"))
+			if float(me.cf_t) <= 0:
+				_clap(me)
+		else:
+			api.pose(id, "attack", 0, Vector2(me.position) + Vector2(1.0 if int(t * 20.0) % 2 == 0 else -1.0, -_n("hover")))
+			if float(me.cf_t) <= 0:
+				_clang(me)
+		return me
+	var foe: Dictionary = me.target
+	var distance: float = Vector2(foe.position).distance_to(me.position)
+	me.wait = float(me.wait) - delta
+	var move := _choose(me, distance)
+	if move != "":
+		_begin(me, move)
+		return me
+	_flap(me, delta, distance)
+	return me
+
+## 0 .. 1 through the current move's wind-up.
+static func _progress(me: Dictionary) -> float:
+	return clampf(1.0 - float(me.get("cf_t", 0.0)) / maxf(.01, float(me.get("cf_total", 1.0))), 0.0, 1.0)
+
+## Moving by clapping: a stroke at the start of each clap pushes it on,
+## then it glides; the run frames follow the same clock, so the cymbals
+## really beat when it moves.
+func _flap(me: Dictionary, delta: float, distance: float) -> void:
+	var id := int(me.id)
+	var foe: Dictionary = me.target
+	me.cf_phase = fposmod(float(me.get("cf_phase", 0.0)) + delta * _n("claps"), 1.0)
+	var f := float(me.cf_phase)
+	var push := STROKE * (1.0 - f / STROKE_SHARE) if f < STROKE_SHARE else GLIDE
+	var stop := _n("stop")
+	if distance < stop * .5:
+		# Too close (a dome just lifted, a shove): back off to its distance.
+		me.position = api.walk(id, Vector2(foe.position).direction_to(me.position) * _n("speed") * delta)
+	elif distance > stop:
+		var slow := .35 if me.slowed else 1.0
+		var toward: Vector2 = Vector2(me.position).direction_to(api.chase_point(id))
+		me.position = api.walk(id, toward * _n("speed") * push * slow * delta)
+	api.face_left(id, Vector2(foe.position).x < Vector2(me.position).x)
+	api.pose(id, "run", int(f * 4.0) % 4, Vector2(me.position) + Vector2(0, -_n("hover") - (1.0 if f < STROKE_SHARE else 0.0)))
+
+func _pose(me: Dictionary, anim: String, frame: int, lift: float) -> void:
+	api.pose(int(me.id), anim, frame, Vector2(me.position) + Vector2(0, -_n("hover") - lift))
+
+## The cymbals close on the ring: the nearest open hero inside is shut in
+## the dome, or nobody is and the fiend sits dazed.
+func _clap(me: Dictionary) -> void:
+	me.move = ""
+	var at: Vector2 = me.cf_at
+	me.position = at
+	var caught := {}
+	var best := INF
+	for hero in api.heroes_near(at, _n("dome_radius")):
+		var far: float = Vector2(hero.position).distance_to(at)
+		if hero.open and not _domed(int(hero.slot)) and far < best:
+			best = far
+			caught = hero
+	api.shake(1.2)
+	api.spark(at + Vector2(0, -6), Vector2(0, -60), COPPER_LIGHT, .25)
+	if caught.is_empty():
+		api.game_sound("heavy", -12, 1.6)
+		me.stunned = maxf(float(me.stunned), _n("miss_stun"))
+		me.stun_pose = "stunned"
+		return
+	api.game_sound("heavy", -8, 1.2)
+	me.dome_t = _n("dome_time")
+	me.dome_at = at
+	me.dome_slot = int(caught.slot)
+	me.dome_hits = 0
+	api.hurt_hero(int(caught.slot), _n("dome_damage"), at)
+	api.label(Vector2(caught.position) + Vector2(0, -22), "WORD_GEARSMITH_MONKEY_KING__TRAPPED", COPPER_LIGHT)
+
+## The dome lifts: on time, or `broken` by blows (the fiend sits dazed).
+func _open(me: Dictionary, broken: bool) -> void:
+	me.dome_t = 0.0
+	me.dome_slot = -1
+	me.dome_hits = 0
+	me.wait = api.interval(_n("interval"))
+	var at: Vector2 = me.get("dome_at", me.position)
+	# It comes off the hero it held: knocked off when broken, a hop aside
+	# when it lets go (never left standing inside him).
+	var away := Vector2(me.get("cf_from", at)).direction_to(at) * -1.0
+	if away == Vector2.ZERO:
+		away = Vector2.RIGHT
+	me.velocity = away * (300.0 if broken else 220.0)
+	if broken:
+		me.stunned = maxf(float(me.stunned), _n("break_stun"))
+		me.stun_pose = "stunned"
+		api.game_sound("heavy", -10, 1.9)
+		for i in range(8):
+			api.spark(at + Vector2(0, -8), Vector2.from_angle(i * TAU / 8.0) * 90.0, COPPER_LIGHT, .3)
+	else:
+		api.game_sound("swing", -18, .9)
+
+## 震: the cymbals strike together; a ring runs out and shoves.
+func _clang(me: Dictionary) -> void:
+	me.move = ""
+	me.cf_wave = .3
+	api.game_sound("heavy", -14, 2.0)
+	var point: Vector2 = me.position
+	for hero in api.heroes_near(point, _n("shake_radius")):
+		if hero.open:
+			var away: Vector2 = point.direction_to(hero.position)
+			api.hurt_hero(int(hero.slot), _n("shake_damage"), point)
+			api.push_hero(int(hero.slot), (away if away != Vector2.ZERO else Vector2.RIGHT) * _n("shake_push"))
+
+## Whether any fiend has the hero of `slot` shut in now.
+func _domed(slot: int) -> bool:
+	for other in api.kin():
+		if float(other.get("dome_t", 0.0)) > 0 and int(other.get("dome_slot", -1)) == slot and float(other.hp) > 0:
+			return true
+	return false
+
+## Keeps this machine's hero inside the dome it is shut in (the host from
+## update, every machine from draw: a guest is held on its own screen).
+func hold_in(me: Dictionary) -> Dictionary:
+	if float(me.get("dome_t", 0.0)) > 0 and float(me.hp) > 0:
+		api.fence_hero(int(me.get("dome_slot", -1)), me.dome_at, _n("dome_radius") - 3.0, SQUASH)
+	return me
+
+## Blows on the fiend while it is the dome count toward breaking it.
+func adjust_damage(me: Dictionary, damage: float, kind: String) -> Dictionary:
+	if float(me.get("dome_t", 0.0)) > 0 and not _steady(kind):
+		me.dome_hits = int(me.get("dome_hits", 0)) + 1
+		if int(me.dome_hits) >= int(_n("dome_hits")):
+			_open(me, true)
+	me.damage = damage
+	return me
+
+# ---------------------------------------------------------------- drawing (command list, SandboxDraw)
+
+## An arc of a ground ellipse (ARC).
+func _arc(at: Vector2, radius: float, from: float, to: float, points: int, color: Color, width: float) -> void:
+	_out.append_array([7.0, at.x, at.y, radius, SQUASH, from, to, points, width, color.r, color.g, color.b, color.a])
+
+func _line(a: Vector2, b: Vector2, color: Color, width: float) -> void:
+	_out.append_array([3.0, a.x, a.y, b.x, b.y, width, color.r, color.g, color.b, color.a])
+
+func draw(me: Dictionary) -> PackedFloat32Array:
+	_out = PackedFloat32Array()
+	hold_in(me)
+	var position: Vector2 = me.position
+	if float(me.get("dome_t", 0.0)) > 0:
+		_draw_dome(me)
+	elif float(me.get("cf_t", 0.0)) > 0 and str(me.move) == "trap":
+		var t := _progress(me)
+		var radius := _n("dome_radius")
+		var color := api.warn(t > .75)
+		var at: Vector2 = me.cf_at
+		_arc(at, radius, 0.0, TAU, 40, Color(INK, .5), 4.0)
+		_arc(at, radius, 0.0, TAU, 40, Color(color, .6 + t * .4), 2.0)
+		_arc(at, maxf(2.0, radius * t), 0.0, TAU, 24, Color(color, .35 + t * .3), 3.0)
+	elif float(me.get("cf_t", 0.0)) > 0 and str(me.move) == "shake":
+		var t := _progress(me)
+		_arc(position, _n("shake_radius"), 0.0, TAU, 28, Color(api.warn(t > .75), .3 + t * .5), 2.0)
+	if float(me.get("cf_wave", 0.0)) > 0:
+		# 震: the clang's wave, a thick copper ring over ink running out on a
+		# fast ease, a second thinner one behind it, and short strokes
+		# flying off the front ring (the sound you can see).
+		var w := 1.0 - float(me.cf_wave) / .3
+		var r := _n("shake_radius") * (1.0 - pow(1.0 - w, 3.0))
+		var fade := 1.0 - w * w
+		_arc(position, r, 0.0, TAU, 40, Color(INK, .6 * fade), 5.0)
+		_arc(position, r, 0.0, TAU, 40, Color(COPPER_LIGHT, fade), 3.0)
+		_arc(position, r * .7, 0.0, TAU, 32, Color(COPPER, .7 * fade), 2.0)
+		var stroke := Color(COPPER_LIGHT, fade)
+		for i in range(10):
+			var d := Vector2.from_angle(TAU * i / 10.0 + .2)
+			# The strokes ride the squashed ring (drawn in its transform first).
+			var a := d * (r + 3.0)
+			var b := d * (r + 9.0)
+			_line(position + Vector2(a.x, a.y * SQUASH), position + Vector2(b.x, b.y * SQUASH), stroke, 2.0)
+	return _out
+
+## How tall the dome stands over its rim: it covers a hero (about 30 px).
+func _dome_height() -> float:
+	return _n("dome_radius") * 1.75
+
+## The copper dome over the caught hero: a bell of thin copper he shows
+## through, ink edge, the lit side on the upper left, a verdigris streak,
+## the rim on the ground in front; one crack per blow taken, the last ones
+## running down from the top. It drops on a spring when it closes.
+func _draw_dome(me: Dictionary) -> void:
+	var at: Vector2 = Vector2(me.dome_at).round()
+	var radius := _n("dome_radius")
+	var age := _n("dome_time") - float(me.get("dome_t", 0.0))
+	# Slams down past its height and settles (springy, never a plain lerp).
+	var drop := 1.0 - .35 * exp(-9.0 * age) * cos(22.0 * age)
+	var height := _dome_height() * clampf(drop, .6, 1.2)
+	var steps := 24
+	# The bell (steep sides, a rounded crown) then the rim's back half: one
+	# see-through copper polygon.
+	var shell := PackedFloat32Array([2.0, 2.0 * steps + 2.0])
+	var top := PackedVector2Array()
+	for i in range(steps + 1):
+		var a := PI * i / steps
+		var p := at + Vector2(cos(a) * radius, -pow(sin(a), .7) * height)
+		top.append(p)
+		shell.append(p.x)
+		shell.append(p.y)
+	for i in range(steps + 1):
+		var a := PI + PI * i / steps
+		var p := at + Vector2(cos(a) * radius, -sin(a) * radius * SQUASH)
+		shell.append(p.x)
+		shell.append(p.y)
+	var fill := Color(COPPER, .3)
+	shell.append_array([fill.r, fill.g, fill.b, fill.a])
+	_out.append_array(shell)
+	var edge := Color(INK, .85)
+	for i in range(steps):
+		_line(top[i], top[i + 1], edge, 4.0)
+	for i in range(steps):
+		_line(top[i], top[i + 1], COPPER_DARK, 2.0)
+	# Lit upper-left edge and a soft sheen.
+	var lit := Color(COPPER_LIGHT, .95)
+	for i in range(steps / 2, steps - 4):
+		_line(top[i], top[i + 1], lit, 2.0)
+	_line(at + Vector2(-radius * .55, -height * .55), at + Vector2(-radius * .3, -height * .82), Color(COPPER_LIGHT, .55), 2.0)
+	_line(at + Vector2(radius * .35, -height * .5), at + Vector2(radius * .5, -height * .2), Color(VERDIGRIS, .5), 2.0)
+	# The rim in front, on the ground.
+	_arc(at, radius, 0.0, PI, 16, Color(INK, .8), 4.0)
+	_arc(at, radius, 0.0, PI, 16, COPPER, 2.0)
+	var hits := int(me.get("dome_hits", 0))
+	var crack := Color(INK, .8)
+	for i in range(hits):
+		# A jagged crack from the crown down the shell, one more per blow.
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var p := at + Vector2(side * radius * (.15 + .2 * i), -height * (.95 - .08 * i))
+		for j in range(3):
+			var q := p + Vector2(side * (3.0 + j), 6.0 + 2.0 * j)
+			_line(p, q, crack, 3.0)
+			_line(p, q, COPPER_LIGHT, 1.0)
+			p = q

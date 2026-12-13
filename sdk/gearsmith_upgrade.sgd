@@ -1,0 +1,16 @@
+trait_name GearsmithUpgrade
+## What an upgrade effect script must have (Mod API 4; a manifest
+## "effect_kinds" entry). Only mod_init is required. One script may serve
+## several effect kinds: `p.kind` says which one is asked. Hooks fire only while an upgrade of the kind is worn. `p` holds its numbers, id, level and kind.
+## zh: 改造效果只在装备时接收事件。p 带有 id、level、kind 和清单数值。
+
+## Called once with the only object this script may reach.
+## zh: 初始化时收到该脚本唯一的宿主接口。
+@abstract func mod_init(api: GearsmithApi) -> void
+
+## @hook on_strike(p: Dictionary, strike: Dictionary) -> void | 攻击开始。 | A strike started.
+## @hook after_hit(p: Dictionary, foe: int, slot: String) -> void | 我方命中编号对应的敌人。 | Our hit landed on the foe ID.
+## @hook on_landing(p: Dictionary, point: Vector2) -> void | 第三击的落点。 | The third strike landed at this point.
+## @hook on_hold(p: Dictionary, power: float) -> void | 蓄力攻击发动，power 为 0 到 1。 | A charged attack fired with power from 0 to 1.
+## @hook on_skill(p: Dictionary) -> void | 技能发动。 | The skill fired.
+## @hook draw_look(look: Dictionary, t: float) -> PackedFloat32Array | 绘制 api.look 登记的外观，t 为 0 到 1。 | Draw the look registered by api.look at progress t from 0 to 1.

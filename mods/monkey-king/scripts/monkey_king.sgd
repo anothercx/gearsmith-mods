@@ -1,0 +1,39 @@
+uses GearsmithCharacter
+## 孙悟空 (the official example mod "monkey-king"), sandboxed (Mod API 4;
+## the GDScript original is monkey_king.gd in git history before
+## 2026-11-19): the dark adult monkey king of
+## reference/design.md (5g): a dark body, the gold
+## circlet the brightest pixel, iron grey bracers and one red sash. Frames:
+## assets/sprites/wukong_<anim>_f<i>.png (cut from an image-model sheet,
+## 29 x 28). The mod's default look; playable on the looks page like an
+## official hero. A fixed look: worn gear only counts for its stats. The
+## game asks figure() once and sets the id and layer to the runtime name.
+
+func mod_init(_api: GearsmithApi) -> void:
+	pass
+
+func figure() -> Dictionary:
+	return {
+		"name_key": "CHAR_GEARSMITH_MONKEY_KING__WUKONG",
+		"size": Vector2i(29, 28),
+		"animations": {"idle": 4, "run": 4, "attack": 4, "hurt": 2},
+		"anchors": {
+			"feet": Vector2(0, 0), "core": Vector2(0, -8),
+			"chest": Vector2(0, -11), "pivot": Vector2(0, -12),
+			"hand": Vector2(7.0, -10.5), "off_hand": Vector2(-5, -8),
+			"back": Vector2(-2, -14), "head": Vector2(0, -27),
+		},
+		"bands": {"feet": "ground", "core": "lower", "chest": "upper", "pivot": "upper",
+			"hand": "upper", "off_hand": "upper", "back": "upper", "head": "upper"},
+		"moves": {
+			"idle": [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]],
+			"run": [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]],
+			"attack": [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]],
+			"hurt": [[0, 0, 0], [0, 0, 0]],
+		},
+		# The staff hand through the swing (measured on the cut frames).
+		"overrides": {
+			"attack": {0: {"hand": Vector2(5, -10.5)}, 1: {"hand": Vector2(10, -10.5)}, 2: {"hand": Vector2(10, -10.5)}, 3: {"hand": Vector2(7, -10.5)}},
+		},
+		"fixed_look": true,
+	}

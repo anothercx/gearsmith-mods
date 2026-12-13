@@ -1,0 +1,1206 @@
+uses GearsmithMove
+## 金箍棒's whole move set, sandboxed (Mod API 4; the GDScript original is
+## ruyi_moves.gd in git history before 2026-11-19, reference/design.md,
+## moves). The line
+## plays every slot itself (custom_defaults) and its first two light
+## strikes too (light_profile):
+##   light 1  探棒 (poke): the staff shoots out along the aim, overshoots and
+##            springs back; the narrow line strikes the first body on it and
+##            the one right behind.
+##   light 2  横扫 (sweep): half a circle round the front, the head trailing
+##            a thin gold arc.
+##   finisher 撑天: the staff plants, grows and vaults the hero up; he
+##            stands on its top, flips and slams forward with a ring.
+##   hold     定海: the staff whirls once in the hand (棍花), then stands up
+##            and grows huge while held, gold cracks under the feet; let go
+##            and it falls along the aim: a narrow line 120 to 300 long
+##            (charge). Struck foes bounce and flip; a boss only takes the
+##            blow and a hit-stop.
+##   skill    分身: a breath of hair, three gold clones spring out, each
+##            leaps at the nearest foe and strikes, then stands by and
+##            thins into spinning hairs.
+## Links (each move still hits alone): clones standing while the hold is
+## charged regroup by the hero and raise smaller staffs: two fall with his
+## as fan ribs (±fan degrees), the third drops on the line's head. A third
+## strike while they stand: each vaults and slams too.
+## Teammate: one on the falling staff's line is not hurt; the staff tosses
+## him to its head, where he lands with a small shock (once in
+## `vault_cooldown` s per teammate).
+## Everything the game does goes through `api` (mods_sdk/gearsmith_api.sgd);
+## foes and teammates are ids. Drawing builds one command list per hook
+## (_out, docs/modding-api.md). The running state is save_state() (teammates'
+## copies draw it; tests read it).
+
+## Colours as named constants: indexing a constant array is a host call in
+## the sandbox (tens of thousands of instructions each), a named constant is
+## not (docs/modding-api.md, 写得快).
+const IRON_0 := Color("6a6574")
+const IRON_1 := Color("34303c")
+const IRON_2 := Color("1a171f")
+const GOLD_0 := Color("fff6d6")
+const GOLD_1 := Color("ffd45a")
+const GOLD_2 := Color("d8962a")
+const GOLD_3 := Color("7a4a14")
+const INK := Color("0a0d17")
+const IRON_LIGHT := Color("aaa4b8")
+## Clone look: the hero's own frames in gold, see-through (lifted past 1:
+## the frames are dark).
+const CLONE_TINT := Color(3.4, 2.5, .9, .72)
+## The staff in hand: its tip this far past the hand when held level.
+const HELD := 20.0
+const SQUASH := .62
+## 棍花: the first beat of the hold whirls the staff in the hand.
+const _SPIN := .32
+const _POP := .16
+const _LEAP := .2
+const _STRIKE := .22
+const _FADE := .4
+
+var api: GearsmithApi
+var _nums := {}
+var _ids := {}
+var _source := ""
+var _out := PackedFloat32Array()
+
+var _poke := {}      # {"dir", "k", "reach", "base"}
+var _sweep := {}     # {"dir", "k", "reach", "side"}
+var _vault := {}     # {"dir", "k", "plant", "land", "side", "struck"}
+var _rise := {}      # {"age", "charge", "shown", "speed"}
+var _slam := {}      # {"from", "dir", "length", "age", "power", "struck", "ribs", "pin", "top"}
+var _marks: Array = []   # {"kind", "from", "to", "at", "radius", "age", "life"}
+var _clones: Array = []  # {"at", "from", "to", "target", "phase", "age", "side", "dir", "struck"}
+var _hairs: Array = []   # {"at", "vel", "age", "life", "spin"}
+var _flips: Array = []   # {"id", "age", "dur", "side"}
+var _carry: Array = []   # {"mate", "from", "to", "age", "dur", "sent"}
+var _rested := {}        # teammate id -> seconds before he can be tossed again
+var _lift := 0.0
+var _posed := false
+var _held_hidden := false
+
+func mod_init(granted: GearsmithApi) -> void:
+	api = granted
+
+func custom_defaults() -> bool:
+	return true
+
+## The staff's own lines, rings and flips carry its hits: the shared white
+## burst stays small.
+func quiet_hits() -> bool:
+	return true
+
+func save_state() -> Dictionary:
+	return {"_poke": _poke, "_sweep": _sweep, "_vault": _vault, "_rise": _rise, "_slam": _slam, "_marks": _marks,
+		"_clones": _clones, "_hairs": _hairs, "_flips": _flips, "_carry": _carry, "_lift": _lift}
+
+func load_state(state: Dictionary) -> void:
+	_poke = state.get("_poke", {})
+	_sweep = state.get("_sweep", {})
+	_vault = state.get("_vault", {})
+	_rise = state.get("_rise", {})
+	_slam = state.get("_slam", {})
+	_marks = state.get("_marks", [])
+	_clones = state.get("_clones", [])
+	_hairs = state.get("_hairs", [])
+	_flips = state.get("_flips", [])
+	_carry = state.get("_carry", [])
+	_lift = float(state.get("_lift", 0.0))
+
+func _id(slot: String) -> String:
+	if not _ids.has(slot):
+		_ids[slot] = api.move_id(slot)
+	return str(_ids[slot])
+
+## A number of move `slot` (`fallback` when the manifest leaves it out).
+func _n(slot: String, key: String, fallback := 0.0) -> float:
+	if not _nums.has(slot):
+		_nums[slot] = api.numbers(slot)
+	var entry: Dictionary = _nums[slot]
+	return float(entry[key]) if entry.has(key) else fallback
+
+## A [low, high] pair of move `slot`.
+func _pair(slot: String, key: String, low: float, high: float) -> Vector2:
+	if not _nums.has(slot):
+		_nums[slot] = api.numbers(slot)
+	var raw: Variant = (_nums[slot] as Dictionary).get(key, null)
+	if raw is Vector2:
+		return raw
+	if raw is Array and (raw as Array).size() >= 2:
+		return Vector2(float(raw[0]), float(raw[1]))
+	return Vector2(low, high)
+
+func _sound(name: String, db: float, pitch := 1.0) -> void:
+	api.sound(name, db, pitch)
+
+func _aim(reach := 120.0) -> Vector2:
+	return api.aim(reach)
+
+func _side(dir: Vector2) -> float:
+	return -1.0 if dir.x < -.01 else 1.0
+
+## Spring open: fast out, past its size, settling.
+static func _spring(t: float) -> float:
+	return 1.0 - .65 * exp(-7.0 * t) * cos(16.0 * t)
+
+static func _ease_out(x: float) -> float:
+	var k := clampf(x, 0.0, 1.0)
+	return 1.0 - (1.0 - k) * (1.0 - k) * (1.0 - k)
+
+static func _ease_in(x: float) -> float:
+	var k := clampf(x, 0.0, 1.0)
+	return k * k
+
+func _boss(monster: Dictionary) -> bool:
+	return bool(monster.get("boss", false))
+
+func _hit(monster: Dictionary, scale: float, impulse: Vector2) -> void:
+	api.hit(int(monster.id), scale, impulse, _source)
+
+# ================================================================ light strikes
+
+func light_profile(step: int, interval: float) -> Dictionary:
+	var dir := _aim(80.0)
+	if step == 1:
+		var sweep := api.attack_motion(clampf(interval * .75, .26, .36), [0.0, 0.0, 0.0], .45, "sword", 0.0)
+		sweep.merge({"damage": _n("finisher", "sweep_damage", 1.1), "cone": -1.0, "resolve": "move", "hits_at": [.3], "light_step": 1,
+			"own_sound": true, "trail_start": 2.0, "trail_end": 2.0, "body_forward": 3.0, "body_snap": 0.0, "cancel": .7}, true)
+		_sweep = {"dir": dir, "k": 0.0, "reach": _n("finisher", "sweep_reach", 54.0), "side": _side(dir)}
+		_poke = {}
+		_sound("sweep", -21, 1.0 + randf_range(-.04, .04))
+		return sweep
+	var poke := api.attack_motion(clampf(interval * .7, .24, .34), [0.0, 0.0, 0.0], .4, "sword", 0.0)
+	poke.merge({"damage": _n("finisher", "poke_damage", 1.0), "cone": 1.0, "resolve": "move", "hits_at": [.26], "light_step": 0,
+		"own_sound": true, "trail_start": 2.0, "trail_end": 2.0, "body_forward": 4.0, "body_snap": 0.0, "cancel": .62}, true)
+	_poke = {"dir": dir, "k": 0.0, "reach": _n("finisher", "poke_reach", 72.0), "base": HELD}
+	_sweep = {}
+	_sound("poke", -21, 1.0 + randf_range(-.05, .05))
+	return poke
+
+## How far the poke's tip is drawn ahead of the feet at progress `k`.
+static func poke_reach_at(k: float, base: float, reach: float) -> float:
+	var e: float
+	if k < .25:
+		e = 1.12 * _ease_out(k / .25)
+	elif k < .55:
+		var u := (k - .25) / .3
+		e = 1.0 + .12 * exp(-5.0 * u) * cos(9.0 * u)
+	else:
+		e = (1.0 + .12 * exp(-5.0) * cos(9.0)) * (1.0 - _ease_in((k - .55) / .45))
+	return base + (reach - base) * e
+
+## The farthest the poke is ever drawn.
+func poke_max() -> float:
+	var reach := _n("finisher", "poke_reach", 72.0)
+	return HELD + (reach - HELD) * 1.12
+
+func _poke_hit(strike: Dictionary) -> void:
+	var dir: Vector2 = api.attack_direction()
+	if dir == Vector2.ZERO:
+		dir = _aim()
+	var from := api.hero_position()
+	var length := poke_max()
+	var half := _n("finisher", "poke_half", 5.0)
+	var on: Array = api.foes_in_strip(from, dir, length, half, 4.0).filter(func(m): return api.line_clear(from, m.position))
+	on.sort_custom(func(a, b): return (Vector2(a.position) - from).dot(dir) < (Vector2(b.position) - from).dot(dir))
+	if on.is_empty():
+		api.break_props_line(from, from + dir * length, 10.0, false)
+		return
+	var first: float = (Vector2(on[0].position) - from).dot(dir)
+	var scale := float(strike.get("damage", 1.0))
+	for i in range(mini(2, on.size())):
+		if i == 1 and (Vector2(on[1].position) - from).dot(dir) - first > _n("finisher", "poke_behind", 34.0):
+			break
+		_hit(on[i], scale * (1.0 if i == 0 else _n("finisher", "poke_second", .8)), dir * 90.0)
+	api.shake(1.2)
+	api.sparks(Vector2(on[0].position) + Vector2(0, -10), -dir, [GOLD_0, GOLD_1], 4)
+
+func _sweep_hit(strike: Dictionary) -> void:
+	var dir: Vector2 = api.attack_direction()
+	if dir == Vector2.ZERO:
+		dir = _aim()
+	var feet := api.hero_position()
+	var reach := float(_sweep.get("reach", _n("finisher", "sweep_reach", 54.0)))
+	var side := float(_sweep.get("side", 1.0))
+	var struck := 0
+	for monster in api.foes_in_arc(feet, dir, reach, PI / 2.0):
+		if api.line_clear(feet, monster.position):
+			var away := feet.direction_to(monster.position)
+			_hit(monster, float(strike.get("damage", 1.1)), (away + away.orthogonal() * side * .6).normalized() * 110.0)
+			struck += 1
+	api.break_props(feet, reach)
+	if struck > 0:
+		api.shake(1.4)
+
+# ================================================================ finisher: 撑天
+
+func finisher_profile(id: String, _style: String, interval: float) -> Dictionary:
+	if id != _id("finisher"):
+		return {}
+	var dir := _aim(90.0)
+	var vault := api.attack_motion(clampf(interval * 1.6, .62, .78), [0.0, 0.0, 0.0], .72, "sword", 0.0)
+	vault.merge({"damage": _n("finisher", "damage", 1.6), "cone": -1.0, "resolve": "move", "hits_at": [.72], "own_sound": true,
+		"travel": _n("finisher", "travel", 40.0), "travel_delay": .18, "cancel": 1.1, "trail_start": 2.0, "trail_end": 2.0,
+		"body_forward": 0.0, "body_snap": 0.0, "land_ahead": _n("finisher", "ahead", 30.0)}, true)
+	_vault = {"dir": dir, "k": 0.0, "plant": api.hero_position() + dir * 16.0, "land": Vector2.ZERO, "side": _side(dir), "struck": false}
+	_poke = {}
+	_sweep = {}
+	_sound("plant", -19, 1.0)
+	# Clones standing by vault with him, each at the foe nearest it.
+	for clone in _clones:
+		if str(clone.phase) == "stand":
+			var near := _nearest_one(Vector2(clone.at), _n("skill", "range", 180.0))
+			var cdir: Vector2 = Vector2(clone.at).direction_to(near.position) if not near.is_empty() and Vector2(clone.at).distance_to(near.position) > 4.0 else dir
+			clone.phase = "vault"
+			clone.age = 0.0
+			clone.dir = cdir
+			clone.from = clone.at
+			clone.side = _side(cdir)
+	return vault
+
+func _vault_lift(k: float) -> float:
+	var top := _n("finisher", "lift", 44.0)
+	if k < .16:
+		return 0.0
+	if k < .42:
+		var x := (k - .16) / .26
+		return top * (1.0 - exp(-5.0 * x) * cos(7.0 * x))
+	if k < .62:
+		return top * (1.0 - exp(-5.0) * cos(7.0)) + 6.0 * sin(PI * (k - .42) / .2)
+	if k < .72:
+		return top * (1.0 - _ease_in((k - .62) / .1))
+	return 0.0
+
+static func _vault_turn(k: float) -> float:
+	if k < .42 or k >= .64:
+		return 0.0
+	return TAU * smoothstep(0.0, 1.0, (k - .42) / .22)
+
+func resolve_hit(id: String, strike: Dictionary, _index: int) -> void:
+	if id == _id("light"):
+		if int(strike.get("light_step", 0)) == 1:
+			_sweep_hit(strike)
+		else:
+			_poke_hit(strike)
+		return
+	if id == _id("finisher"):
+		_vault_slam(strike)
+
+func _vault_slam(strike: Dictionary) -> void:
+	var dir: Vector2 = _vault.get("dir", _aim())
+	var feet := api.hero_position()
+	var land := feet + dir * float(strike.get("land_ahead", 30.0))
+	var radius := _n("finisher", "radius", 46.0)
+	var struck := 0
+	for monster in api.foes_in_circle(land, radius):
+		if api.line_clear(feet, monster.position):
+			var away := land.direction_to(monster.position) if Vector2(monster.position).distance_to(land) > 1.0 else dir
+			_hit(monster, float(strike.get("damage", 1.6)), away * 150.0)
+			if not _boss(monster):
+				api.lift_foe(int(monster.id), .35)
+			struck += 1
+	api.break_props(land, radius)
+	_ring_mark(land, radius, .45)
+	_crack_star(land, dir, .4)
+	if not _vault.is_empty():
+		_vault.struck = true
+		_vault.land = land
+	api.shake(3.0)
+	api.hit_stop(.06 if struck > 0 else .03)
+	_sound("slam", -16, 1.1)
+	api.noise(land, 220)
+	api.finisher_runes(land, "finisher")
+	# The clones' own vaults land with his.
+	for clone in _clones:
+		if str(clone.phase) == "vault":
+			var at: Vector2 = Vector2(clone.at) + Vector2(clone.dir) * 22.0
+			var r := _n("finisher", "clone_radius", 34.0)
+			for monster in api.foes_in_circle(at, r):
+				_hit(monster, _n("finisher", "clone_damage", .7), at.direction_to(monster.position) * 110.0)
+			_ring_mark(at, r, .4)
+			clone.at = at
+
+# ================================================================ hold: 定海
+
+func hold_style(_id_: String) -> String:
+	return "charge"
+
+func release(id: String, power: float) -> void:
+	if id != _id("hold"):
+		return
+	var dir := _aim(200.0)
+	var span := _pair("hold", "length", 120.0, 300.0)
+	var length := lerpf(span.x, span.y, clampf(power, 0.0, 1.0))
+	var feet := api.hero_position()
+	api.set_facing(dir)
+	var ribs: Array = []
+	var pin := Vector2.INF
+	var fan := deg_to_rad(_n("hold", "fan", 22.0))
+	var standing := _clones.filter(func(c): return str(c.phase) in ["stand", "regroup"])
+	for i in range(standing.size()):
+		var clone: Dictionary = standing[i]
+		if i < 2:
+			var turn := fan * (-1.0 if i == 0 else 1.0)
+			ribs.append({"from": feet, "dir": dir.rotated(turn), "length": length * _n("hold", "clone_scale", .7)})
+		else:
+			pin = api.nearest_floor(feet + dir * length)
+		clone.phase = "slam"
+		clone.age = 0.0
+	_slam = {"from": feet, "dir": dir, "length": length, "age": 0.0, "power": power, "struck": false, "ribs": ribs, "pin": pin,
+		"top": float(_rise.get("shown", 60.0))}
+	_rise = {}
+	_sound("fall", -18, 1.0 - .1 * power)
+
+## The hold's line for the upgrade lines: where it lies and how long after
+## the release it lands.
+func hold_line() -> Dictionary:
+	if _slam.is_empty():
+		return {}
+	return {"from": _slam.from, "dir": _slam.dir, "length": _slam.length, "delay": maxf(0.0, _n("hold", "fall", .16) - float(_slam.age))}
+
+func _update_rise(delta: float) -> void:
+	var hold := api.hold_charge()
+	if not bool(hold.charging):
+		if not _rise.is_empty():
+			_rise = {}   # let go without a release (a dodge, a room)
+		return
+	if _rise.is_empty():
+		_rise = {"age": 0.0, "charge": 0.0, "shown": 24.0, "speed": 0.0}
+		_sound("rise", -20, 1.0)
+		for clone in _clones:
+			if str(clone.phase) == "stand":
+				_regroup(clone)
+	_rise.age = float(_rise.age) + delta
+	_rise.charge = float(hold.charge)
+	# The staff's height chases its target on a spring (it wobbles as it grows).
+	var target := 30.0 if float(_rise.age) < _SPIN else lerpf(48.0, _n("hold", "height", 260.0), float(_rise.charge))
+	var speed := float(_rise.speed) + ((target - float(_rise.shown)) * 220.0 - float(_rise.speed) * 14.0) * delta
+	_rise.speed = speed
+	_rise.shown = float(_rise.shown) + speed * delta
+
+func _regroup(clone: Dictionary) -> void:
+	var dir := _aim()
+	var index := _clones.find(clone)
+	# Beside and behind him, a body apart: stacked on him they hid the hero.
+	var offset: Vector2 = [dir.orthogonal() * 44.0 - dir * 14.0, -dir.orthogonal() * 44.0 - dir * 14.0, -dir * 44.0][index % 3]
+	clone.from = clone.at
+	clone.to = api.nearest_floor(api.hero_position() + offset)
+	clone.phase = "regroup"
+	clone.age = 0.0
+
+func _update_slam(delta: float) -> void:
+	if _slam.is_empty():
+		return
+	_slam.age = float(_slam.age) + delta
+	var fall := _n("hold", "fall", .16)
+	if not bool(_slam.struck) and float(_slam.age) >= fall:
+		_slam.struck = true
+		_source = "hold"
+		_impact()
+		_source = ""
+	if float(_slam.age) > fall + .42:
+		_slam = {}
+		for clone in _clones:
+			if str(clone.phase) == "slam":
+				clone.phase = "fade"   # their staffs went down with his
+				clone.age = 0.0
+
+func _impact() -> void:
+	var from: Vector2 = _slam.from
+	var dir: Vector2 = _slam.dir
+	var length := float(_slam.length)
+	var power := float(_slam.power)
+	var damage_span := _pair("hold", "damage", 1.6, 3.2)
+	var damage := lerpf(damage_span.x, damage_span.y, power)
+	var half := _n("hold", "half", 8.0)
+	var struck := _line_strike(from, dir, length, half, damage, true)
+	for rib in _slam.ribs:
+		_line_strike(rib.from, rib.dir, float(rib.length), half * .8, _n("hold", "clone_damage", .8), false)
+		_crack_line(rib.from, Vector2(rib.from) + Vector2(rib.dir) * float(rib.length), .45)
+	var pin: Vector2 = _slam.pin
+	if pin != Vector2.INF:
+		var r := _n("hold", "pin_radius", 30.0)
+		for monster in api.foes_in_circle(pin, r):
+			_hit(monster, _n("hold", "clone_damage", .8), pin.direction_to(monster.position) * 120.0)
+		_ring_mark(pin, r, .4)
+	_crack_line(from, from + dir * length, .5)
+	_ring_mark(from + dir * length, 18.0, .35)
+	api.break_props_line(from, from + dir * length, half + 6.0, true)
+	api.shake(4.0 + power * 3.0)
+	var bosses := struck.filter(func(m): return _boss(m)).size()
+	api.hit_stop((.05 + .05 * power + (_n("hold", "boss_stop", .06) if bosses > 0 else 0.0)) if not struck.is_empty() else .03)
+	_sound("giant", -14, 1.0 - .08 * power)
+	api.noise(from + dir * length * .5, 280)
+	for k in range(5):
+		var at := from + dir * length * (.2 + .2 * k)
+		api.spark(at + Vector2(0, -4), Vector2(randf_range(-40, 40), randf_range(-90, -40)), GOLD_1 if k % 2 else GOLD_2, randf_range(.2, .35))
+	if power >= 1.0:
+		api.finisher_runes(from + dir * length, "hold")
+	_toss_mates(from, dir, length)
+
+## Hits every body on the strip; bounces and flips the ones that can be
+## (`bounce`), never a boss. Returns the struck.
+func _line_strike(from: Vector2, dir: Vector2, length: float, half: float, damage: float, bounce: bool) -> Array:
+	var struck: Array = []
+	for monster in api.foes_in_strip(from, dir, length, half, 6.0):
+		var boss := _boss(monster)
+		_hit(monster, damage, Vector2.ZERO if boss else dir * 40.0)
+		struck.append(monster)
+		if bounce and not boss and not api.foe(int(monster.id)).is_empty():
+			var air := _n("hold", "lift", .6)
+			api.lift_foe(int(monster.id), air)
+			_flip(int(monster.id), air)
+	return struck
+
+func _flip(id: int, time: float) -> void:
+	for entry in _flips:
+		if int(entry.id) == id:
+			entry.age = 0.0
+			return
+	_flips.append({"id": id, "age": 0.0, "dur": time, "side": -1.0 if randf() < .5 else 1.0})
+
+func _update_flips(delta: float) -> void:
+	var i := _flips.size() - 1
+	while i >= 0:
+		var entry: Dictionary = _flips[i]
+		entry.age = float(entry.age) + delta
+		var alive := not api.foe(int(entry.id)).is_empty()
+		if not alive or float(entry.age) >= float(entry.dur):
+			api.spin_foe(int(entry.id), 0.0)
+			_flips.remove_at(i)
+		else:
+			api.spin_foe(int(entry.id), float(entry.side) * TAU * _ease_out(float(entry.age) / float(entry.dur)))
+		i -= 1
+
+# ---------------------------------------------------------------- teammate: tossed down the staff
+
+func _toss_mates(from: Vector2, dir: Vector2, length: float) -> void:
+	var tip := from + dir * length
+	for mate in api.mates():
+		var key := int(mate.id)
+		if float(_rested.get(key, 0.0)) > 0.0:
+			continue
+		var at: Vector2 = mate.position
+		if _closest_on_segment(at, from, tip).distance_to(at) > _n("hold", "half", 8.0) + 12.0:
+			continue
+		_rested[key] = _n("hold", "vault_cooldown", 3.0)
+		_carry.append({"mate": key, "remote": bool(mate.get("remote", false)), "from": at, "to": api.nearest_floor(tip + dir * 14.0), "age": 0.0, "dur": _n("hold", "vault_time", .5), "sent": 0.0})
+
+static func _closest_on_segment(p: Vector2, a: Vector2, b: Vector2) -> Vector2:
+	var ab := b - a
+	var len2 := ab.length_squared()
+	if len2 <= .0001:
+		return a
+	return a + ab * clampf((p - a).dot(ab) / len2, 0.0, 1.0)
+
+## Whether teammate `id` may be tossed again (tests, the move lab).
+func tossable(id: int) -> bool:
+	return float(_rested.get(id, 0.0)) <= 0.0
+
+func _update_carry(delta: float) -> void:
+	for key in _rested.keys():
+		_rested[key] = float(_rested[key]) - delta
+		if float(_rested[key]) <= 0.0:
+			_rested.erase(key)
+	if _carry.is_empty():
+		return
+	var here := {}
+	for mate in api.mates():
+		here[int(mate.id)] = true
+	var i := _carry.size() - 1
+	while i >= 0:
+		var entry: Dictionary = _carry[i]
+		entry.age = float(entry.age) + delta
+		var k := clampf(float(entry.age) / float(entry.dur), 0.0, 1.0)
+		if not here.has(int(entry.mate)):
+			_carry.remove_at(i)
+			i -= 1
+			continue
+		var at: Vector2 = Vector2(entry.from).lerp(entry.to, smoothstep(0.0, 1.0, k))
+		# A partner with an owner of his own is told where he is a few times
+		# a second (each place is a message), a stand-in every frame.
+		entry.sent = float(entry.sent) - delta
+		if not bool(entry.remote) or float(entry.sent) <= 0.0 or k >= 1.0:
+			api.move_mate(int(entry.mate), at)
+			entry.sent = .06
+		if k >= 1.0:
+			_land_mate(entry.to)
+			_carry.remove_at(i)
+		i -= 1
+
+func _land_mate(at: Vector2) -> void:
+	var r := _n("hold", "vault_radius", 34.0)
+	for monster in api.foes_in_circle(at, r):
+		api.hit(int(monster.id), _n("hold", "vault_damage", .5), at.direction_to(monster.position) * 120.0, "hold")
+	_ring_mark(at, r, .4)
+	api.shake(1.6)
+	_sound("slam", -20, 1.3)
+
+# ================================================================ skill: 分身
+
+func skill(id: String) -> void:
+	if id != _id("skill"):
+		return
+	var dir := _aim(160.0)
+	var feet := api.hero_position()
+	var reach := _n("skill", "range", 180.0)
+	var count := int(_n("skill", "clones", 3.0))
+	var targets := _nearest_list(feet, reach, count)
+	# Clones already out thin away: a new breath, a new three.
+	for clone in _clones:
+		if str(clone.phase) != "fade":
+			clone.phase = "fade"
+			clone.age = 0.0
+	var head := api.hero_point("head")
+	for i in range(count):
+		var spread := (i - (count - 1) / 2.0) * .9
+		var start := api.nearest_floor(feet + dir.rotated(spread) * 22.0)
+		var target: Dictionary = targets[i % targets.size()] if not targets.is_empty() else {}
+		var to: Vector2
+		if target.is_empty():
+			to = api.nearest_floor(feet + dir.rotated(spread * .6) * reach * .45)
+		else:
+			var from_dir := Vector2(target.position).direction_to(start) if Vector2(target.position).distance_to(start) > 1.0 else -dir
+			to = api.nearest_floor(Vector2(target.position) + from_dir.rotated(spread * .5) * 18.0)
+		var face := start.direction_to(to) if start.distance_to(to) > 1.0 else dir
+		_clones.append({"at": start, "from": start, "to": to, "target": target, "phase": "pop", "age": -i * .04, "side": _side(face), "dir": face, "struck": false})
+		# The breath: hairs from the mouth to where each clone stands up.
+		for h in range(3):
+			_hairs.append({"at": head + Vector2(_side(dir) * 3.0, 2.0), "vel": (start - head).normalized().rotated(randf_range(-.4, .4)) * randf_range(90, 150), "age": 0.0, "life": .3, "spin": randf_range(-14, 14)})
+	api.hero_attack_anim()
+	_sound("hair", -18, 1.0)
+	api.noise(feet, 180)
+
+## How long the skill takes before its clones have struck.
+func skill_span() -> float:
+	return .6
+
+func _update_clones(delta: float) -> void:
+	var i := _clones.size() - 1
+	while i >= 0:
+		var clone: Dictionary = _clones[i]
+		clone.age = float(clone.age) + delta
+		var age := float(clone.age)
+		match str(clone.phase):
+			"pop":
+				if age >= _POP:
+					clone.phase = "leap"
+					clone.age = 0.0
+					clone.from = clone.at
+			"leap":
+				var k := _ease_out(age / _LEAP)
+				clone.at = Vector2(clone.from).lerp(clone.to, k)
+				if age >= _LEAP:
+					clone.at = clone.to
+					clone.phase = "strike"
+					clone.age = 0.0
+					var target: Dictionary = clone.target
+					var now: Dictionary = api.foe(int(target.id)) if not target.is_empty() else {}
+					if not now.is_empty() and Vector2(clone.at).distance_to(now.position) > 2.0:
+						clone.dir = Vector2(clone.at).direction_to(now.position)
+						clone.side = _side(clone.dir)
+			"strike":
+				if not bool(clone.struck) and age >= _STRIKE * .4:
+					clone.struck = true
+					_source = "skill"
+					_clone_strike(clone)
+					_source = ""
+				if age >= _STRIKE:
+					clone.phase = "stand"
+					clone.age = 0.0
+			"stand":
+				if age >= _n("skill", "life", 2.4):
+					clone.phase = "fade"
+					clone.age = 0.0
+			"regroup":
+				clone.at = Vector2(clone.from).lerp(clone.to, _ease_out(age / .18))
+				if age >= .18 and _rise.is_empty() and _slam.is_empty():
+					clone.phase = "stand"   # the hold was dropped: back to standing by
+					clone.age = 0.0
+			"slam", "vault":
+				if age >= 1.2:   # (the hero's slam or vault ends them first)
+					clone.phase = "fade"
+					clone.age = 0.0
+			"fade":
+				if age >= _FADE:
+					for h in range(5):
+						_hairs.append({"at": Vector2(clone.at) + Vector2(randf_range(-6, 6), -randf_range(4, 26)), "vel": Vector2(randf_range(-30, 30), randf_range(-60, -25)), "age": 0.0, "life": .55, "spin": randf_range(-12, 12)})
+					_clones.remove_at(i)
+		i -= 1
+
+func _clone_strike(clone: Dictionary) -> void:
+	var at: Vector2 = clone.at
+	var dir: Vector2 = clone.dir
+	var reach := _n("skill", "reach", 34.0)
+	var struck := 0
+	for monster in api.foes_in_arc(at, dir, reach, PI / 2.0):
+		_hit(monster, _n("skill", "damage", .8), dir * 100.0)
+		struck += 1
+	if struck > 0:
+		api.shake(1.2)
+	_sound("poke", -22, 1.25)
+
+## Clones out now (tests).
+func clones() -> Array:
+	return _clones
+
+## Up to `count` living foes nearest `point` within `reach` (in sight).
+func _nearest_list(point: Vector2, reach: float, count: int) -> Array:
+	var found: Array = api.foes_in_circle(point, reach).filter(func(m): return Vector2(m.position).distance_to(point) <= reach and api.line_clear(point, m.position))
+	found.sort_custom(func(a, b): return Vector2(a.position).distance_squared_to(point) < Vector2(b.position).distance_squared_to(point))
+	return found.slice(0, count)
+
+func _nearest_one(point: Vector2, reach: float) -> Dictionary:
+	var found := _nearest_list(point, reach, 1)
+	return found[0] if not found.is_empty() else {}
+
+# ================================================================ every frame
+
+func process(delta: float) -> void:
+	_update_strikes(delta)
+	_update_rise(delta)
+	_update_slam(delta)
+	_update_clones(delta)
+	_update_flips(delta)
+	_update_carry(delta)
+	_age_list(_marks, delta)
+	_update_hairs(delta)
+	_show_held()
+
+func _update_strikes(delta: float) -> void:
+	if _poke.is_empty() and _sweep.is_empty() and _vault.is_empty():
+		var idle: Dictionary = api.strike()
+		if bool(idle.live) and str(idle.move) == _id("light"):
+			api.keep_combo_open()
+		return
+	var strike: Dictionary = api.strike()
+	var live := bool(strike.live)
+	var progress := float(strike.progress)
+	var move := str(strike.move)
+	# The light strikes are quicker than the staff's attack wait: keep the
+	# combo window open a window's length past the wait.
+	if live and move == _id("light"):
+		api.keep_combo_open()
+	if not _poke.is_empty():
+		var mine := live and move == _id("light") and int(strike.light_step) == 0
+		_poke.k = progress if mine else float(_poke.k) + delta / .3
+		if float(_poke.k) >= 1.0:
+			_poke = {}
+	if not _sweep.is_empty():
+		var mine := live and move == _id("light") and int(strike.light_step) == 1
+		_sweep.k = progress if mine else float(_sweep.k) + delta / .32
+		if float(_sweep.k) >= 1.0:
+			_sweep = {}
+	if not _vault.is_empty():
+		var mine := live and move == _id("finisher")
+		_vault.k = progress if mine else 1.0
+		var k := float(_vault.k)
+		if k >= 1.0 or not mine:
+			_end_vault()
+		else:
+			_lift = _vault_lift(k)
+			var squash := Vector2(1.08, .9) if k < .16 else Vector2.ONE
+			api.hero_pose(float(_vault.side), squash, float(_vault.side) * _vault_turn(k), _lift)
+			_posed = true
+		for clone in _clones:
+			if str(clone.phase) == "vault":
+				clone.k = k
+
+func _end_vault() -> void:
+	_vault = {}
+	for clone in _clones:
+		if str(clone.phase) == "vault":
+			clone.phase = "fade"   # landed: they thin away where they struck
+			clone.age = 0.0
+	_lift = 0.0
+	if _posed:
+		api.hero_unpose()
+	_posed = false
+
+func _age_list(list: Array, delta: float) -> void:
+	var i := list.size() - 1
+	while i >= 0:
+		var entry: Dictionary = list[i]
+		entry.age = float(entry.age) + delta
+		if float(entry.age) >= float(entry.life):
+			list.remove_at(i)
+		i -= 1
+
+func _update_hairs(delta: float) -> void:
+	var i := _hairs.size() - 1
+	while i >= 0:
+		var hair: Dictionary = _hairs[i]
+		hair.age = float(hair.age) + delta
+		hair.at = Vector2(hair.at) + Vector2(hair.vel) * delta
+		hair.vel = Vector2(hair.vel) * (1.0 - 3.0 * delta)
+		if float(hair.age) >= float(hair.life):
+			_hairs.remove_at(i)
+		i -= 1
+
+## The held staff hides while a move draws its own.
+func _show_held() -> void:
+	var drawn := not (_poke.is_empty() and _sweep.is_empty() and _vault.is_empty() and _rise.is_empty() and _slam.is_empty())
+	if drawn != _held_hidden:
+		_held_hidden = drawn
+		api.show_held_weapon(not drawn)
+
+func busy() -> bool:
+	return not _slam.is_empty() and float(_slam.age) < _n("hold", "fall", .16) + .12
+
+func speed_scale() -> float:
+	return 0.0 if busy() else 1.0
+
+func height() -> float:
+	return _lift
+
+func clear() -> void:
+	_poke = {}
+	_sweep = {}
+	_end_vault()
+	_rise = {}
+	_slam = {}
+	_marks.clear()
+	_clones.clear()
+	_hairs.clear()
+	for entry in _flips:
+		api.spin_foe(int(entry.id), 0.0)
+	_flips.clear()
+	_carry.clear()
+	_held_hidden = false
+	api.show_held_weapon(true)
+
+func dev_range(id: String) -> float:
+	if id == _id("hold"):
+		return 130.0
+	if id == _id("skill"):
+		return 110.0
+	return 40.0
+
+# ================================================================ marks
+
+func _ring_mark(at: Vector2, radius: float, life: float) -> void:
+	_marks.append({"kind": "ring", "at": at, "radius": radius, "age": 0.0, "life": life})
+
+func _crack_line(from: Vector2, to: Vector2, life: float) -> void:
+	_marks.append({"kind": "crack", "from": from, "to": to, "age": 0.0, "life": life, "seed": randi() % 1000})
+
+func _crack_star(at: Vector2, dir: Vector2, life: float) -> void:
+	_marks.append({"kind": "star", "at": at, "dir": dir, "age": 0.0, "life": life})
+
+# ================================================================ drawing (command list, SandboxDraw)
+
+func _px(at: Vector2, color: Color, size := 2.0) -> void:
+	_out.append_array([0.0, at.x, at.y, size, color.r, color.g, color.b, color.a])
+
+func _rect(at: Vector2, size: Vector2, color: Color) -> void:
+	_out.append_array([1.0, at.x, at.y, size.x, size.y, color.r, color.g, color.b, color.a])
+
+## A pixel-cell line (SEG: the game lays out the cells).
+func _seg(a: Vector2, b: Vector2, color: Color, size := 2.0) -> void:
+	_out.append_array([5.0, a.x, a.y, b.x, b.y, size, color.r, color.g, color.b, color.a])
+
+static func _snap(p: Vector2) -> Vector2:
+	return (p / 2.0).floor() * 2.0
+
+func _quad(a: Vector2, b: Vector2, half: float, color: Color) -> void:
+	if a.distance_to(b) < 2.0 or half < .5:
+		return
+	var side := (b - a).normalized().orthogonal() * half
+	var p1 := _snap(a + side)
+	var p2 := _snap(b + side)
+	var p3 := _snap(b - side)
+	var p4 := _snap(a - side)
+	_out.append_array([2.0, 4.0, p1.x, p1.y, p2.x, p2.y, p3.x, p3.y, p4.x, p4.y, color.r, color.g, color.b, color.a])
+
+## The staff from `a` to `b`, `width` thick: an ink edge, black iron with a
+## lit upper edge, a gold hoop at each end. `clone`: see-through gold.
+func _staff(a: Vector2, b: Vector2, width: float, alpha := 1.0, clone := false) -> void:
+	var length := a.distance_to(b)
+	if length < 3.0 or alpha <= .02:
+		return
+	var dir := (b - a) / length
+	var half := width / 2.0
+	var hoop := clampf(width * 1.6, 4.0, 18.0)
+	if not clone:
+		_quad(a - dir * 2.0, b + dir * 2.0, half + 2.0, Color(INK, .85 * alpha))
+	_quad(a, b, half, Color(GOLD_2, .5 * alpha) if clone else Color(IRON_1, alpha))
+	var up := dir.orthogonal()
+	if up.y > 0.0:
+		up = -up
+	var lit := Color(GOLD_1, .7 * alpha) if clone else Color(IRON_LIGHT, alpha)
+	if width >= 4.0:
+		_seg(a + up * (half - 1.0), b + up * (half - 1.0), lit)
+	if not clone and width >= 6.0:
+		_seg(a - up * (half - 1.0), b - up * (half - 1.0), Color(IRON_2, alpha))
+		var bands := int(length / 52.0)
+		for i in range(1, bands + 1):
+			var c := a + dir * (length * i / (bands + 1))
+			_quad(c - dir * 2.5, c + dir * 2.5, half + 1.0, Color(GOLD_2, alpha))
+			_seg(c - dir * 2.5 + up * half, c + dir * 2.5 + up * half, Color(GOLD_0, alpha))
+	for end in [[a, dir], [b, -dir]]:
+		var e: Vector2 = end[0]
+		var inward: Vector2 = end[1]
+		var band := minf(hoop, length * .3)
+		_quad(e, e + inward * band, half + (1.0 if width >= 6.0 else 0.0), Color(GOLD_2, alpha))
+		if width >= 4.0:
+			_seg(e + up * half, e + inward * band + up * half, Color(GOLD_0 if clone else GOLD_1, alpha))
+			_seg(e + inward * band - up * (half - 1.0), e + inward * band + up * (half - 1.0), Color(GOLD_3, alpha))
+
+## A ring on the floor drawn as an unbroken pixel line, ink under, a
+## bright run turning round it (RING: the game lays out the cells).
+func _ring(at: Vector2, radius: float, color: Color, alpha: float, turn := 0.0, double := false) -> void:
+	if radius < 2.0 or alpha <= .02:
+		return
+	_out.append_array([6.0, at.x, at.y, radius, SQUASH, turn, 1.0 if double else 0.0, alpha,
+		color.r, color.g, color.b, 1.0, GOLD_0.r, GOLD_0.g, GOLD_0.b, 1.0, INK.r, INK.g, INK.b, .6, GOLD_2.r, GOLD_2.g, GOLD_2.b, .9])
+
+func draw_world() -> PackedFloat32Array:
+	_out = PackedFloat32Array()
+	var hand := api.hero_point("hand")
+	var feet := api.hero_position()
+	if not _poke.is_empty():
+		_draw_poke(hand, feet)
+	if not _sweep.is_empty():
+		_draw_sweep(hand, feet)
+	if not _vault.is_empty():
+		_draw_vault(hand, feet)
+	if not _rise.is_empty():
+		_draw_rise(hand)
+	if not _slam.is_empty():
+		_draw_slam(hand)
+	for clone in _clones:
+		_draw_clone(clone)
+	for entry in _carry:
+		_draw_toss(entry)
+	for hair in _hairs:
+		_draw_hair(hair.at, float(hair.age) * float(hair.spin), 1.0 - float(hair.age) / float(hair.life))
+	return _out
+
+func _draw_poke(hand: Vector2, feet: Vector2) -> void:
+	var dir: Vector2 = _poke.dir
+	var k := float(_poke.k)
+	var tip_floor := poke_reach_at(k, float(_poke.base), float(_poke.reach))
+	var ahead := (hand - feet).dot(dir)
+	var tip := hand + dir * maxf(4.0, tip_floor - ahead)
+	var back := hand - dir * 8.0
+	_staff(back, tip, 4.0)
+	# The 噌: two thin streaks along the shaft as it shoots out, a glint at the tip.
+	if k < .45:
+		var fade := 1.0 - k / .45
+		var side := dir.orthogonal()
+		for s in [-1.0, 1.0]:
+			_seg(hand.lerp(tip, .25) + side * s * 5.0, hand.lerp(tip, .8) + side * s * 5.0, Color(GOLD_1, .7 * fade))
+		if k > .15:
+			_glint(tip + dir * 2.0, fade)
+
+func _glint(at: Vector2, alpha: float) -> void:
+	_px(at, Color(GOLD_0, alpha))
+	for o in [Vector2(-4, 0), Vector2(4, 0), Vector2(0, -4), Vector2(0, 4)]:
+		_px(at + o * .5, Color(GOLD_1, alpha))
+
+func _sweep_angle(k: float, start: float, side: float) -> float:
+	# Out fast to a touch past the half circle, then springing back to it.
+	var turn := PI * 1.08 * _ease_out(k / .4)
+	if k > .4:
+		turn = PI * (1.0 + .08 * exp(-8.0 * (k - .4) / .3) * cos(10.0 * (k - .4)))
+	return start + side * turn
+
+func _draw_sweep(hand: Vector2, feet: Vector2) -> void:
+	var dir: Vector2 = _sweep.dir
+	var side := float(_sweep.side)
+	var reach := float(_sweep.reach)
+	var k := float(_sweep.k)
+	var start := dir.angle() - side * PI / 2.0
+	var now := _sweep_angle(k, start, side)
+	var head := feet + Vector2(cos(now), sin(now) * SQUASH) * reach + Vector2(0, -12)
+	# The gold arc the head leaves: thick at the head, thin and fading behind.
+	var fade := clampf(1.0 - (k - .45) / .35, 0.0, 1.0)
+	var swept := now - start
+	var cells := clampi(int(absf(swept) * reach / 2.0), 8, 600)
+	for c in range(cells):
+		var u := float(c) / cells
+		var ang := start + swept * u
+		var p := feet + Vector2(cos(ang), sin(ang) * SQUASH) * reach + Vector2(0, -12)
+		var a := fade * pow(u, 1.3)
+		_px(p + Vector2(0, 2), Color(INK, .55 * a))
+		_px(p, Color(GOLD_1 if u > .55 else GOLD_2, a), 4.0 if u > .8 else 2.0)
+	if k < .8:
+		_staff(hand - (head - hand).normalized() * 6.0, head, 4.0)
+
+func _draw_vault(hand: Vector2, feet: Vector2) -> void:
+	var k := float(_vault.k)
+	var dir: Vector2 = _vault.dir
+	var plant: Vector2 = _vault.plant
+	_draw_vault_staff(k, dir, plant, hand, feet, 1.0, false)
+	for clone in _clones:
+		if str(clone.phase) == "vault":
+			_draw_clone_vault(clone, k)
+
+## The staff in the vault at `k`: planted ahead, then under the feet as he
+## rides it up, swung over the head in the flip, slammed down ahead.
+func _draw_vault_staff(k: float, dir: Vector2, plant: Vector2, hand: Vector2, feet: Vector2, scale: float, clone: bool) -> void:
+	var width := 5.0 * scale
+	if k < .16:
+		_staff(hand, hand.lerp(plant, _ease_out(k / .16)), width, 1.0, clone)
+	elif k < .5:
+		var top := feet + Vector2(0, -_vault_lift(k) * scale)
+		_staff(plant + Vector2(0, 2), top, width, 1.0, clone)
+		# Gold dust kicked where it bites the floor.
+		_px(plant + Vector2(-4, 0), Color(GOLD_1, .8))
+		_px(plant + Vector2(4, 0), Color(GOLD_1, .8))
+	elif k < .64:
+		var ang := -PI / 2.0 + _side(dir) * _vault_turn(k)
+		_staff(hand, hand + Vector2.from_angle(ang) * 44.0 * scale, width, 1.0, clone)
+	elif k < .72:
+		var x := _ease_in((k - .64) / .08)
+		var ang := lerp_angle(-PI / 2.0, dir.angle(), x)
+		_staff(hand, hand + Vector2.from_angle(ang) * 46.0 * scale, width, 1.0, clone)
+	else:
+		var x := (k - .72) / .28
+		_staff(hand, hand + dir * 46.0 * scale * (1.0 - .6 * _ease_in(x)), width, 1.0 - .3 * x, clone)
+
+func _draw_rise(hand: Vector2) -> void:
+	var age := float(_rise.age)
+	var charge := float(_rise.charge)
+	if age < _SPIN:
+		_draw_twirl(hand, age, 1.0, false)
+	else:
+		_draw_tower(hand, float(_rise.shown), charge, age, 1.0, false)
+	for clone in _clones:
+		if str(clone.phase) in ["regroup", "stand"]:
+			var chand: Vector2 = Vector2(clone.at) + Vector2(0, -14)
+			if age < _SPIN:
+				_draw_twirl(chand, age + .05, .7, true)
+			else:
+				_draw_tower(chand, float(_rise.shown) * _n("hold", "clone_scale", .7), charge, age + .3, .7, true)
+
+## 棍花: the staff spinning round the hand, a gold blur ring behind it.
+func _draw_twirl(hand: Vector2, age: float, scale: float, clone: bool) -> void:
+	var spin := age / _SPIN * TAU * 1.5
+	var half := 18.0 * scale
+	var axis := Vector2(cos(spin), sin(spin) * .5)
+	for j in range(14):
+		var a := spin - .14 * j
+		var p := hand + Vector2(cos(a), sin(a) * .5) * half
+		var q := hand - Vector2(cos(a), sin(a) * .5) * half
+		var c := Color(GOLD_1, .7 * (1.0 - j / 14.0))
+		_px(p, c)
+		_px(q, c)
+	_staff(hand - axis * half, hand + axis * half, 4.0 * scale, 1.0, clone)
+
+## The staff standing on the hand, grown to `shown`, swaying.
+func _draw_tower(hand: Vector2, shown: float, charge: float, age: float, scale: float, clone: bool) -> void:
+	var sway := sin(age * 7.0) * (1.5 + 2.5 * charge) * scale
+	var top := hand + Vector2(sway, -shown)
+	var width := lerpf(4.0, 12.0, charge) * scale
+	_staff(hand + Vector2(0, 6), top, width, 1.0, clone)
+	if charge >= 1.0 and not clone:
+		# Full: the hoops glint in turn.
+		var blink := fmod(age * 3.0, 1.0)
+		_glint(top + Vector2(0, 4), 1.0 - blink)
+
+func _draw_slam(hand: Vector2) -> void:
+	var age := float(_slam.age)
+	var fall := _n("hold", "fall", .16)
+	var dir: Vector2 = _slam.dir
+	var from: Vector2 = _slam.from
+	var length := float(_slam.length)
+	var power := float(_slam.power)
+	var width := lerpf(8.0, 12.0, power)
+	if age < fall:
+		# It topples: from upright, faster and faster, onto the aim.
+		var x := _ease_in(age / fall)
+		var ang := lerp_angle(-PI / 2.0, dir.angle(), x)
+		var root := hand + Vector2(0, 4)
+		var shown := lerpf(float(_slam.get("top", length)), length, x)
+		_staff(root, root + Vector2.from_angle(ang) * shown, width)
+		for rib in _slam.ribs:
+			var rang := lerp_angle(-PI / 2.0, Vector2(rib.dir).angle(), x)
+			_staff(Vector2(rib.from) + Vector2(0, -14), Vector2(rib.from) + Vector2(0, -14) + Vector2.from_angle(rang) * float(rib.length), width * .7, .85, true)
+		var pin: Vector2 = _slam.pin
+		if pin != Vector2.INF:
+			var drop := 70.0 * (1.0 - x)
+			_staff(pin + Vector2(0, -drop - 40.0), pin + Vector2(0, -drop), 6.0, .85, true)
+		return
+	# Down: it lies along the line a moment, then draws back into the hand.
+	var after := age - fall
+	var pull := _ease_in(clampf((after - .12) / .2, 0.0, 1.0))
+	var root := from + Vector2(0, -6)
+	var shown := length * (1.0 - pull)
+	# A spring as it hits: the far end bounces off the floor once.
+	var bounce := 10.0 * exp(-10.0 * after) * absf(sin(after * 22.0))
+	var tip := root + dir * shown + Vector2(0, -bounce)
+	_staff(root, tip, width, 1.0 - .4 * pull)
+	for rib in _slam.ribs:
+		var rshown := float(rib.length) * (1.0 - pull)
+		_staff(Vector2(rib.from) + Vector2(0, -6), Vector2(rib.from) + Vector2(0, -6) + Vector2(rib.dir) * rshown, width * .7, .8 * (1.0 - pull), true)
+
+func _draw_clone(clone: Dictionary) -> void:
+	var age := float(clone.age)
+	if age < 0.0:
+		return
+	var at: Vector2 = clone.at
+	var phase := str(clone.phase)
+	var scale := 1.0
+	var alpha := 1.0
+	var lift := 0.0
+	match phase:
+		"pop":
+			scale = maxf(.3, _spring(age))
+		"leap":
+			lift = 26.0 * sin(PI * clampf(age / _LEAP, 0.0, 1.0))
+		"fade":
+			alpha = 1.0 - age / _FADE
+		"vault":
+			return   # drawn with the hero's vault
+	_draw_figure(at + Vector2(0, -lift), float(clone.side), scale, alpha, 0.0)
+	var hand := at + Vector2(float(clone.side) * 6.0, -14.0 - lift) * scale
+	var dir: Vector2 = clone.dir
+	match phase:
+		"strike":
+			var k := clampf(age / _STRIKE, 0.0, 1.0)
+			var start := dir.angle() - float(clone.side) * PI / 2.0
+			var ang := start + float(clone.side) * PI * _ease_out(k / .6)
+			var head := at + Vector2(cos(ang), sin(ang) * SQUASH) * _n("skill", "reach", 34.0) + Vector2(0, -12)
+			# The arc the head swept: an unbroken line (connected cells, no dots).
+			var reach := _n("skill", "reach", 34.0)
+			var last := at + Vector2(cos(start), sin(start) * SQUASH) * reach + Vector2(0, -12)
+			for c in range(1, 17):
+				var u := c / 16.0
+				var a2 := start + (ang - start) * u
+				var p := at + Vector2(cos(a2), sin(a2) * SQUASH) * reach + Vector2(0, -12)
+				_seg(last + Vector2(0, 2), p + Vector2(0, 2), Color(INK, .5 * (1.0 - k) * u))
+				_seg(last, p, Color(GOLD_1, (1.0 - k) * u))
+				last = p
+			_staff(hand, head, 4.0, alpha, true)
+		"slam":
+			pass   # its staff falls with the hero's (_draw_slam)
+		"regroup", "stand":
+			if _rise.is_empty():
+				_staff(hand + Vector2(0, 8), hand + Vector2(float(clone.side) * 4.0, -20.0), 4.0, alpha, true)
+		_:
+			_staff(hand + Vector2(0, 8), hand + Vector2(float(clone.side) * 4.0, -20.0), 4.0, alpha, true)
+
+func _draw_clone_vault(clone: Dictionary, k: float) -> void:
+	var at: Vector2 = clone.from
+	var dir: Vector2 = clone.dir
+	var travel := _ease_out(clampf((k - .18) / .54, 0.0, 1.0)) * 22.0
+	var feet := at + dir * travel
+	var lift := _vault_lift(k) * .8
+	var turn := float(clone.side) * _vault_turn(k)
+	_draw_figure(feet + Vector2(0, -lift), float(clone.side), 1.0, 1.0, turn)
+	var hand := feet + Vector2(float(clone.side) * 6.0, -14.0 - lift)
+	_draw_vault_staff(k, dir, at + dir * 14.0, hand, feet, .8, true)
+
+## A gold see-through copy of the hero's figure, feet at `feet` (GHOST).
+func _draw_figure(feet: Vector2, side: float, scale: float, alpha: float, turn: float) -> void:
+	var tint := Color(CLONE_TINT.r, CLONE_TINT.g, CLONE_TINT.b, CLONE_TINT.a * clampf(alpha, 0.0, 1.0))
+	var pivot := Vector2(0, -12) * scale
+	var origin := feet.round() + pivot
+	var offset := -pivot / (2.0 * scale)
+	_out.append_array([4.0, origin.x, origin.y, turn, side * 2.0 * scale, 2.0 * scale, offset.x, offset.y, tint.r, tint.g, tint.b, tint.a])
+
+func _draw_toss(entry: Dictionary) -> void:
+	var k := clampf(float(entry.age) / float(entry.dur), 0.0, 1.0)
+	var from: Vector2 = entry.from
+	var to: Vector2 = entry.to
+	# The arc he flies, drawn behind him as a thin gold line fading at its tail.
+	var cells := 18
+	var last := from + Vector2(0, -12)
+	for c in range(1, cells + 1):
+		var u := k * c / cells
+		var p := from.lerp(to, smoothstep(0.0, 1.0, u)) + Vector2(0, -40.0 * sin(PI * u) - 12.0)
+		_seg(last + Vector2(0, 2), p + Vector2(0, 2), Color(INK, .5 * (c / float(cells))))
+		_seg(last, p, Color(GOLD_1, .85 * (c / float(cells))))
+		last = p
+
+## One hair: a short bent stroke, turning.
+func _draw_hair(at: Vector2, turn: float, alpha: float) -> void:
+	if alpha <= .02:
+		return
+	var a := Vector2.from_angle(turn) * 4.0
+	var bend := a.orthogonal() * .4
+	_px(at - a, Color(GOLD_2, alpha))
+	_px(at - a * .3 + bend, Color(GOLD_1, alpha))
+	_px(at + a * .4 + bend, Color(GOLD_1, alpha))
+	_px(at + a, Color(GOLD_0, alpha))
+
+func draw_ground() -> PackedFloat32Array:
+	_out = PackedFloat32Array()
+	if not _rise.is_empty():
+		_draw_feet_cracks(api.hero_position(), float(_rise.charge), float(_rise.age))
+	for mark in _marks:
+		var t := float(mark.age) / float(mark.life)
+		match str(mark.kind):
+			"ring":
+				var r := float(mark.radius) * maxf(.35, _spring(float(mark.age)))
+				_ring(mark.at, r, GOLD_1, 1.0 - t, float(mark.age) * 9.0, true)
+			"crack":
+				_draw_crack(mark.from, mark.to, int(mark.seed), 1.0 - t)
+			"star":
+				var arm := 6.0 + 7.0 * minf(1.0, t * 5.0)
+				for q in range(4):
+					var axis := Vector2.from_angle(PI * .25 + PI * .5 * q + Vector2(mark.dir).angle())
+					var span := arm * (1.0 if q % 2 == 0 else .6)
+					_seg(Vector2(mark.at) + Vector2(0, 2), Vector2(mark.at) + axis * span * Vector2(1, SQUASH) + Vector2(0, 2), Color(INK, .6 * (1.0 - t)))
+					_seg(mark.at, Vector2(mark.at) + axis * span * Vector2(1, SQUASH), Color(GOLD_1, 1.0 - t))
+	return _out
+
+## Gold cracks running out from under the feet while the staff grows.
+func _draw_feet_cracks(feet: Vector2, charge: float, age: float) -> void:
+	var reach := 8.0 + 34.0 * charge
+	for i in range(6):
+		var ang := TAU * i / 6.0 + .4
+		var prev := feet
+		var glow := .55 + .45 * sin(age * 18.0 + i * 1.7)
+		for s in range(1, 5):
+			var u := s / 4.0
+			var p := feet + Vector2(cos(ang), sin(ang) * SQUASH) * reach * u + Vector2.from_angle(ang + PI / 2.0) * sin(u * 5.0 + i) * 3.0
+			_seg(prev + Vector2(0, 2), p + Vector2(0, 2), Color(INK, .55))
+			_seg(prev, p, Color(GOLD_1 if u < .6 else GOLD_2, glow))
+			prev = p
+
+## A gold crack along a..b, jagged, with short ticks off it.
+func _draw_crack(a: Vector2, b: Vector2, seed: int, alpha: float) -> void:
+	var length := a.distance_to(b)
+	if length < 4.0:
+		return
+	if not is_finite(length):
+		api.log("crack skipped: %s %s" % [a, b])
+		return
+	var dir := (b - a) / length
+	var side := dir.orthogonal()
+	var steps := clampi(int(length / 14.0), 2, 64)
+	var prev := a
+	for s in range(1, steps + 1):
+		var u := float(s) / steps
+		var wob := sin(float(seed) + s * 2.39) * 3.0
+		var p := a.lerp(b, u) + side * wob
+		_seg(prev + Vector2(0, 2), p + Vector2(0, 2), Color(INK, .6 * alpha), 4.0)
+		_seg(prev, p, Color(GOLD_1 if u < .85 else GOLD_2, alpha))
+		if s % 2 == 0:
+			_seg(p, p + side * (6.0 if s % 4 == 0 else -6.0) + dir * 3.0, Color(GOLD_2, alpha))
+		prev = p
+
+# ================================================================ previews
+
+func draw_preview(id: String, rect: Rect2, t: float) -> PackedFloat32Array:
+	_out = PackedFloat32Array()
+	var c := rect.get_center() + Vector2(0, rect.size.y * .2)
+	var k := fmod(t, 1.4) / 1.4
+	if id == _id("hold"):
+		var x := clampf((k - .55) / .2, 0.0, 1.0)
+		var ang := lerp_angle(-PI / 2.0, 0.0, x * x)
+		var length := rect.size.y * (.3 + .5 * clampf(k / .55, 0.0, 1.0))
+		_staff(c, c + Vector2.from_angle(ang) * length, 2.0 + 2.0 * clampf(k / .55, 0.0, 1.0))
+		if x >= 1.0:
+			_seg(c + Vector2(4, 2), c + Vector2(length, 2), Color(GOLD_1, 1.0 - (k - .75) / .25))
+	elif id == _id("skill"):
+		for i in range(3):
+			var u := clampf((k - i * .1) / .3, 0.0, 1.0)
+			var at := c + Vector2((i - 1) * rect.size.x * .25 * u, -2.0 * i)
+			_rect(at - Vector2(2, 8) * maxf(.3, _spring(u)), Vector2(4, 8) * maxf(.3, _spring(u)), Color(GOLD_1, .7))
+	elif id == _id("finisher"):
+		var lift := rect.size.y * .35 * sin(PI * clampf(k / .7, 0.0, 1.0))
+		_staff(c + Vector2(0, 0), c + Vector2(0, -lift), 2.0)
+		if k > .7:
+			_ring(c + Vector2(6, 0), rect.size.x * .35 * (k - .7) / .3, GOLD_1, 1.0)
+	return _out

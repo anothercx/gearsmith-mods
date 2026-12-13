@@ -1,0 +1,38 @@
+trait_name GearsmithMove
+## What a mod script must have (Mod API 4). Only mod_init is required; the
+## game calls the other hooks of the part it loaded the script for when the
+## script has them (a weapon line: light_profile, finisher_profile,
+## resolve_hit, release, skill, process, draw_world, draw_ground ...; see
+## docs/modding-api.md). Draw hooks return a PackedFloat32Array of draw
+## commands (docs/modding-api.md, Drawing).
+## zh: 武器线钩子可以定义平击、长按、第三击、技能与绘制。未实现的钩子走宿主默认行为。
+
+## Called once with the only object this script may reach.
+## zh: 初始化时收到该脚本唯一的宿主接口。
+@abstract func mod_init(api: GearsmithApi) -> void
+
+## @hook light_profile(step: int, interval: float) -> Dictionary | 轻击动作规格，空字典走通用动作。 | Light-strike profile or empty for the generic profile.
+## @hook finisher_profile(id: String, style: String, interval: float) -> Dictionary | 终结击动作规格。 | Finisher strike profile.
+## @hook resolve_hit(id: String, strike: Dictionary, index: int) -> void | 到达自定义攻击命中帧。 | Resolve the custom strike at a hit frame.
+## @hook release(id: String, power: float) -> void | 释放蓄力攻击。 | Release a charged attack.
+## @hook skill(id: String) -> void | 施放技能。 | Trigger the skill.
+## @hook hold_style(id: String) -> String | 返回长按方式，默认 charge。 | Hold behavior, defaulting to charge.
+## @hook channel_start(id: String) -> void | 引导开始。 | Begin channeling.
+## @hook channel_tick(id: String, delta: float, held: float) -> void | 引导中更新。 | Update a channel.
+## @hook channel_end(id: String, held: float) -> void | 引导结束。 | End the channel.
+## @hook custom_defaults() -> bool | 是否接管武器线的默认招式。 | Whether the script replaces generic moves.
+## @hook quiet_hits() -> bool | 是否抑制通用命中音效。 | Whether to suppress generic hit sounds.
+## @hook can_replay(id: String) -> bool | 活动中能否再施放本招。 | Whether the move can be triggered again.
+## @hook free_press(id: String) -> bool | 是否允许这次技能按键免耗充能。 | Whether this press may skip the normal charge cost.
+## @hook absorb_hit(source: Vector2) -> bool | 是否吸收来自该位置的攻击。 | Whether to absorb an incoming hit from this point.
+## @hook process(delta: float) -> void | 战斗中逐帧更新。 | Update once per combat frame.
+## @hook speed_scale() -> float | 返回移动速度倍率。 | Return a movement speed multiplier.
+## @hook busy() -> bool | 招式是否仍占用角色。 | Whether the move still holds the hero busy.
+## @hook height() -> float | 返回角色抬高像素。 | Return the hero’s vertical lift in pixels.
+## @hook clear() -> void | 换房时清理动作状态。 | Clear move state on a room reset.
+## @hook draw_world() -> PackedFloat32Array | 绘制角色周围的特效。 | Draw effects around the hero.
+## @hook draw_ground() -> PackedFloat32Array | 绘制地面特效。 | Draw ground effects.
+## @hook draw_preview(id: String, rect: Rect2, t: float) -> PackedFloat32Array | 绘制招式预览。 | Draw the move preview.
+## @hook dev_range(id: String) -> float | 开发者预览的取景距离。 | Framing distance for developer previews.
+## @hook save_state() -> Dictionary | 返回联机绘制所需的完整普通数据快照。 | Return the complete plain-data snapshot used by co-op rendering.
+## @hook load_state(state: Dictionary) -> void | 从快照完整恢复绘制状态，缺项恢复默认值。 | Restore draw state from the complete snapshot, resetting missing values.

@@ -1,0 +1,294 @@
+trait_name GearsmithApi
+## Everything a mod script may ask of the game (Mod API 4, sandboxed).
+## The mod gets one object of this kind in mod_init and nothing else: no
+## nodes, no files, no network, no clipboard. Every value in and out is a
+## number, a vector, a colour, a string, an array or a dictionary of those.
+## Foes and teammates are named by an integer id; positions are world
+## pixels; times are seconds. The game clamps every argument (counts,
+## radii, times, damage scales), so a wrong number never breaks a run.
+## zh: 这是沙盒脚本的宿主接口。使用普通数值、向量、颜色、字符串、数组和字典。敌人和队友用编号引用，时间用秒，坐标用世界像素。清单的 api_version 仍填 3。
+
+# ---------------------------------------------------------------- general
+
+## One line to the mod log.
+## zh: 向模组诊断记录追加一行。
+@abstract func log(text: String) -> void
+## The numbers of this weapon line's move `slot` ("light", "hold",
+## "finisher", "skill") from the manifest.
+## zh: 读取该武器线指定招式栏的清单数值。招式栏可用 light、hold、finisher、skill。
+@abstract func numbers(slot: String) -> Dictionary
+## The full move id of `slot` on this line ("<line>.<slot>").
+## zh: 返回该武器线招式的完整 ID，格式为 `<line>.<slot>`。
+@abstract func move_id(slot: String) -> String
+
+# ---------------------------------------------------------------- the hero
+
+## Feet position.
+## zh: 返回主角脚底的世界坐标。
+@abstract func hero_position() -> Vector2
+## A point on the hero's body: "hand", "head" or "feet".
+## zh: 返回 hand、head 或 feet 对应的世界坐标。
+@abstract func hero_point(name: String) -> Vector2
+## The way the hero faces (unit vector).
+## zh: 返回主角朝向的单位向量。
+@abstract func facing() -> Vector2
+## Sets the hero facing to the normalized direction.
+## zh: 设置主角朝向，朝向会归一化。
+## @parts move
+@abstract func set_facing(dir: Vector2) -> void
+## The aim as a unit vector (`reach` ahead for pad aim assist).
+## zh: 返回瞄准的单位向量。reach 是手柄瞄准辅助的取样距离。
+@abstract func aim(reach: float) -> Vector2
+## The direction of the strike being played (ZERO when none).
+## zh: 返回这次攻击的方向，无攻击时为零向量。
+@abstract func attack_direction() -> Vector2
+## The strike playing now: {live, move, light_step, progress}.
+## zh: 返回当前攻击的 live、move、light_step、progress。
+@abstract func strike() -> Dictionary
+## Keeps the light combo window open past the strike.
+## zh: 将轻击连段窗口延长到当前攻击结束之后。
+## @parts move
+@abstract func keep_combo_open() -> void
+## This line's hold: {charging, charge} (charge 0..1).
+## zh: 返回本武器线是否在蓄力及其 0 到 1 的进度，键为 charging 和 charge。
+@abstract func hold_charge() -> Dictionary
+## Poses the hero's body: side (-1/1), squash, turn (radians), lift (px up).
+## zh: 设置主角姿势，给定左右朝向、缩放、旋转弧度和抬高像素。
+## @parts move
+@abstract func hero_pose(side: float, squash: Vector2, angle: float, lift: float) -> void
+## Restores the hero pose.
+## zh: 恢复主角姿势。
+## @parts move
+@abstract func hero_unpose() -> void
+## Plays the hero's attack frames once.
+## zh: 播放一次主角攻击动画。
+## @parts move
+@abstract func hero_attack_anim() -> void
+## Shows or hides the weapon in the hero's hand.
+## zh: 显示或隐藏手上的武器。
+## @parts move
+@abstract func show_held_weapon(visible: bool) -> void
+
+# ---------------------------------------------------------------- the world
+
+## Living foes in play: [{id, position, hp, boss}].
+## zh: 列出活着的敌人，每项含 id、position、hp、boss。
+@abstract func foes() -> Array
+## Foes whose body touches the strip from `from` along `dir`.
+## zh: 列出身体碰到有向长条的敌人。back 表示起点后方延伸的长度。
+@abstract func foes_in_strip(from: Vector2, dir: Vector2, length: float, half: float, back: float) -> Array
+## Foes whose body is inside the arc of `half` radians round `dir`.
+## zh: 列出身体碰到扇形的敌人。half 是从中央方向到边缘的弧度。
+@abstract func foes_in_arc(origin: Vector2, dir: Vector2, reach: float, half: float) -> Array
+## Foes whose body touches the circle.
+## zh: 列出身体碰到圆形范围的敌人。
+@abstract func foes_in_circle(center: Vector2, radius: float) -> Array
+## One foe by id ({} when gone).
+## zh: 按编号查询活着的敌人。目标不存在时返回空字典。
+@abstract func foe(id: int) -> Dictionary
+## Whether nothing solid lies between two points.
+## zh: 判断两点之间是否没有实体阻挡。
+@abstract func line_clear(from: Vector2, to: Vector2) -> bool
+## The nearest walkable point.
+## zh: 返回最近的可行走位置。
+@abstract func nearest_floor(point: Vector2) -> Vector2
+## Other living heroes: [{id, position}].
+## zh: 列出其他活着的英雄，包含 id、position 和 remote。
+@abstract func mates() -> Array
+## Moves a teammate (a toss).
+## zh: 将编号对应的队友移至给定位置，用于抛接玩法。
+## @parts move
+@abstract func move_mate(id: int, at: Vector2) -> void
+
+# ---------------------------------------------------------------- doing things
+
+## One weapon hit of this line's move `slot` on foe `id`: the hero's damage
+## times `scale`, crit rolled, runes run.
+## zh: 用该武器线的招式对目标结算武器伤害、暴击和符文。scale 是伤害倍率。
+## @parts move
+@abstract func hit(id: int, scale: float, impulse: Vector2, slot: String) -> void
+## Launch a friendly bolt from the hero’s hand using normal collision and weapon runes. Weapon lines only. Speed 40–800 px/s, lifetime 0.05–2 s, damage scale 0–12, pierce 0–3. At most 16 in flight per line. Returns whether it was launched.
+## zh: 用正常碰撞和武器符文，从主角手上发射友方弹道。仅武器线。速度限 40 到 800 像素每秒，寿命限 0.05 到 2 秒，伤害倍率限 0 到 12，穿透限 0 到 3。每条武器线最多同时 16 发。返回是否发射。
+## @parts move
+@abstract func launch_bolt(dir: Vector2, speed: float, life: float, scale: float, tint: Color, pierce: int, slot: String) -> bool
+## Throws foe `id` into the air for `time` (never a boss).
+## zh: 将非首领敌人挑空一段时间。
+## @parts move
+@abstract func lift_foe(id: int, time: float) -> void
+## Turns foe `id`'s body (radians); 0 puts it back.
+## zh: 按弧度旋转目标敌人的外观。传 0 恢复。
+## @parts move
+@abstract func spin_foe(id: int, angle: float) -> void
+## Camera shake (0..8).
+## zh: 提高镜头震动到 0 到 8 的指定强度。
+@abstract func shake(amount: float) -> void
+## Freezes the action for `time` (a heavy hit).
+## zh: 暂停动作一小段时间，用于重击反馈。
+@abstract func hit_stop(time: float) -> void
+## Plays sound `name` from this line's manifest "sounds".
+## zh: 播放该武器线清单 sounds 中登记的音效。
+@abstract func sound(name: String, db: float, pitch: float) -> void
+## Foes within `radius` of `at` hear it.
+## zh: 让指定位置附近的敌人听见响动。
+@abstract func noise(at: Vector2, radius: float) -> void
+## A spray of sparks from `at` along `dir`.
+## zh: 从指定位置向给定方向成批喷出火花。
+@abstract func sparks(at: Vector2, dir: Vector2, colors: Array, count: int) -> void
+## One spark.
+## zh: 生成一颗火花。
+@abstract func spark(at: Vector2, velocity: Vector2, color: Color, life: float) -> void
+## Runs the runes that fire on a finisher, at `at`.
+## zh: 触发指定攻击位置的终结击符文。
+## @parts move
+@abstract func finisher_runes(at: Vector2, slot: String) -> void
+## Breaks barrels and crates in a circle / along a line.
+## zh: 打碎圆形范围内的木桶、箱子等物件。
+## @parts move
+@abstract func break_props(center: Vector2, radius: float) -> void
+## Breaks props along a line.
+## zh: 打碎线段附近的木桶、箱子等物件。
+## @parts move
+@abstract func break_props_line(from: Vector2, to: Vector2, width: float, heavy: bool) -> void
+## A strike profile for light_profile / finisher_profile to return.
+## zh: 构造供 light_profile 或 finisher_profile 返回的攻击动作。
+@abstract func attack_motion(duration: float, angles: Array, strike_end: float, trail: String, radius: float) -> Dictionary
+
+# ---------------------------------------------------------------- timing
+
+## Calls this script's own function `hook` with `args` after `seconds`
+## (0..4), while the run goes on. At most 64 wait in a queue. Across all
+## scripts, at most 16 callbacks run per game frame. Extra due calls wait.
+## zh: 战斗中延迟 0 到 4 秒调用本脚本的函数。每个队列最多等候 64 项，整个游戏每帧最多执行 16 项。到期但未执行的回调继续等候。
+@abstract func later(seconds: float, hook: String, args: Array) -> void
+
+# ---------------------------------------------------------------- upgrade effects
+
+## A short look of the effect kind being asked (drawn by its draw_look while
+## it lives): `fields` are yours, `wait` delays it (s). Upgrade scripts only.
+## zh: 登记由该改造的 draw_look 绘制的短效外观。fields 带自定义数据，wait 是延迟秒数。
+## @parts upgrade
+@abstract func look(shape: String, life: float, fields: Dictionary, wait: float) -> void
+## One hit of upgrade `upgrade` (p.id) on foe `id`: `scale` x the weapon's damage.
+## zh: 用改造 p.id 对编号敌人造成武器伤害乘以 scale 的一次命中。
+## @parts upgrade
+@abstract func upgrade_hit(upgrade: String, id: int, scale: float, push: Vector2) -> void
+## Hits every body touching the circle, pushed out from it (push < 0 pulls
+## in); returns the ids it caught.
+## zh: 伤害圆形范围内的所有敌人并返回编号。负推力把敌人往里拉。
+## @parts upgrade
+@abstract func upgrade_ring_hit(upgrade: String, center: Vector2, radius: float, scale: float, push: float) -> Array
+## Hits every body touching the segment (`half` either side); returns ids.
+## zh: 伤害线段两侧各 half 范围内的敌人并返回编号。
+## @parts upgrade
+@abstract func upgrade_line_hit(upgrade: String, from: Vector2, to: Vector2, half: float, scale: float, push: float) -> Array
+## What the hero's weapon line answers to `name`: "hold_line" ({from, dir,
+## length, delay} or {}), "skill_span" (seconds), "clones" ([{at}]).
+## {"value": answer}, {} when the line has no answer.
+## zh: 查询武器线的 hold_line、skill_span 或 clones。返回含 value 的字典，无答案时为空。
+@abstract func line_ask(name: String) -> Dictionary
+
+# ---------------------------------------------------------------- monsters
+
+## This monster's number `key` from its manifest "numbers".
+## zh: 读取本怪物清单 numbers 内的一项数值。
+## @parts monster
+@abstract func number(key: String) -> float
+## A wind-up or a rest of `seconds` at the run's difficulty.
+## zh: 按本局难度换算预警时间。
+@abstract func windup(seconds: float) -> float
+## Scales the recovery interval for run difficulty.
+## zh: 按本局难度换算出招间隔。
+@abstract func interval(seconds: float) -> float
+## Moves monster `id` (of this script's kind) by `step`, stopped by walls;
+## returns where it ends up.
+## zh: 把本部件所属怪物沿 step 移动，受墙阻挡，并返回最终位置。
+## @parts monster
+@abstract func walk(id: int, step: Vector2) -> Vector2
+## The next point on monster `id`'s way to its hero.
+## zh: 取得该怪物朝所追英雄前进的下一处坐标。
+## @parts monster
+@abstract func chase_point(id: int) -> Vector2
+## Shows monster `id` at frame `frame` of `anim` (held), its feet drawn at
+## `at` (near the monster: a lift, a shake).
+## zh: 在与原位置接近的 at 绘制该怪物，定格在 anim 的 frame。
+## @parts monster
+@abstract func pose(id: int, anim: String, frame: int, at: Vector2) -> void
+## Sets whether the monster faces left.
+## zh: 指定怪物是否面向左侧。
+## @parts monster
+@abstract func face_left(id: int, left: bool) -> void
+## Every living monster of this script's kind, as `me` (without target).
+## zh: 返回这一类活着的怪物，结构与 me 相同但没有 target。
+## @parts monster
+@abstract func kin() -> Array
+## Living heroes whose body is within `radius`: [{slot, position, open}]
+## (`open`: not already held by another monster).
+## zh: 返回范围内活着的英雄，包含 slot、position、open。open 表示未被另一只怪物困住。
+## @parts monster
+@abstract func heroes_near(at: Vector2, radius: float) -> Array
+## Applies a monster hit to the specified hero slot.
+## zh: 对指定联机席位的英雄结算一次怪物伤害。
+## @parts monster
+@abstract func hurt_hero(slot: int, damage: float, from: Vector2) -> void
+## Pushes the hero in that slot.
+## zh: 推开指定席位的英雄。
+## @parts monster
+@abstract func push_hero(slot: int, velocity: Vector2) -> void
+## Keeps the hero of `slot` inside a ground ellipse, on this machine only
+## (call it from update and from draw: each machine holds its own hero).
+## zh: 将本机负责的英雄留在地面椭圆内。更新钩子和绘制钩子均可调用。
+## @parts monster
+@abstract func fence_hero(slot: int, center: Vector2, radius: float, squash: float) -> void
+## A word over the field: `key` from this mod's strings.csv.
+## zh: 显示本模组 strings.csv 中的短提示。
+## @parts monster
+@abstract func label(at: Vector2, key: String, color: Color) -> void
+## The ground's warning colours here: a wind-up (`hot` false) and its last
+## moment (`hot` true); they change with the place so they always read.
+## zh: 返回当前地点的普通或即将命中的预警色。
+@abstract func warn(hot: bool) -> Color
+## A sound of the game's own fights: swing, heavy, hit, block, clang ...
+## zh: 播放游戏允许的战斗音效，例如 swing、heavy、hit、block、clang。
+## @parts monster
+@abstract func game_sound(name: String, db: float, pitch: float) -> void
+
+# ---------------------------------------------------------------- schools
+
+## The woken tier of this school: 0, 2, 4 or 6.
+## zh: 返回流派当前的 0、2、4 或 6 档。
+## @parts school
+@abstract func school_level() -> int
+## A hit of the school on foe `id`: `scale` x the weapon's damage.
+## zh: 对目标结算武器伤害乘以 scale 的流派命中。
+## @parts school
+@abstract func school_hit(id: int, scale: float) -> void
+## Dazes foe `id` for `seconds` (never a boss).
+## zh: 使非首领目标短暂眩晕。
+## @parts school
+@abstract func daze(id: int, seconds: float) -> void
+## A ring of light spreading from `at`.
+## zh: 在指定位置绘制一个向外扩散的光圈。
+@abstract func ring_fx(at: Vector2, radius: float, color: Color, speed: float) -> void
+## This mod's mark `key` on foe `id` (0 when none) / sets it (a number).
+## zh: 读取该模组在敌人身上的数字标记。没有标记时返回 0。
+## @parts school
+@abstract func foe_get(id: int, key: String) -> float
+## Writes the mod’s numeric mark on a foe.
+## zh: 在敌人身上写入该模组的数字标记。
+## @parts school
+@abstract func foe_set(id: int, key: String, value: float) -> void
+
+## @tip 颜色和热路径中的表格值用命名常量。 | Use named constants for colors and hot-path lookup values.
+## @tip 每帧循环里少用常量数组下标、临时数组字面量和打包数组逐项写入。 | Avoid indexed reads from constant arrays, temporary array literals and individual packed-array writes in per-frame loops.
+## @tip 每个绘图钩子合并成一次 PackedFloat32Array 返回。用 SEG、RING 和 ARC 把像素布置交给宿主。 | Return one PackedFloat32Array batch per draw hook. Use SEG, RING and ARC to let the host place pixels.
+## @tip 用最重一帧验证预算，尤其要让持续特效同时出现。 | Measure the busiest frame with overlapping effects to check the instruction budget.
+
+## @draw 0 PX | x y size r g b a | 像素块 | Snapped pixel cell
+## @draw 1 RECT | x y w h r g b a | 实心矩形 | Filled rectangle
+## @draw 2 POLY | n x1 y1 ... xn yn r g b a | 3 到 64 个顶点的实心多边形 | Filled polygon with 3 to 64 vertices
+## @draw 3 LINE | ax ay bx by width r g b a | 直线 | Line
+## @draw 4 GHOST | x y turn sx sy ox oy r g b a | 着色主角残影 | Tinted hero afterimage
+## @draw 5 SEG | ax ay bx by size r g b a | 由像素块铺出的线段 | Line of pixel cells
+## @draw 6 RING | x y radius squash turn double alpha baseRGBA runRGBA inkRGBA innerRGBA | 有描边和亮段的地面圆环 | Floor ring with an outline and bright segment
+## @draw 7 ARC | x y radius squash from to points width r g b a | 地面椭圆弧 | Elliptical ground arc
+## @draw 8 MASK | x y w h | 排除框内的 PX、SEG、RING 像素，w 不大于 0 时清除 | Skip PX, SEG and RING cells inside this rectangle. Clear it with w <= 0

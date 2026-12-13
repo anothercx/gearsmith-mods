@@ -1,0 +1,21 @@
+trait_name GearsmithSchool
+## What a school (crest) script must have (Mod API 4; a manifest "schools"
+## entry). Only mod_init is required. Foes are plain views {id, position,
+## hp, boss}; marks a school leaves on a foe go through api.foe_get /
+## api.foe_set.
+## zh: 流派在觉醒或装备相应符文时接收事件。foe 是敌人编号、位置、生命和首领标记组成的字典。
+
+## Called once with the only object this script may reach.
+## zh: 初始化时收到该脚本唯一的宿主接口。
+@abstract func mod_init(api: GearsmithApi) -> void
+
+## @hook on_weapon_hit(foe: Dictionary) -> void | 武器命中。 | A weapon hit landed.
+## @hook on_kill(foe: Dictionary) -> void | 击杀。 | A foe was killed.
+## @hook on_crit(foe: Dictionary, damage: float, kind: String) -> void | 暴击。 | A critical hit landed.
+## @hook on_finisher(point: Vector2, foe: Dictionary) -> void | 第三击或全力重击，foe 可以为空。 | A finisher or full heavy landed. Foe may be empty.
+## @hook on_heavy(charge: float) -> void | 重击。 | A heavy attack.
+## @hook on_skill(id: String) -> void | 技能发动。 | A skill was triggered.
+## @hook on_hurt(source: Vector2, damage: float) -> void | 主角受伤。 | The hero took damage.
+## @hook on_stage() -> void | 进新地图。 | Enter a new map.
+## @hook damage_scale(foe: Dictionary, kind: String) -> float | 返回伤害倍率，1 表示不变。 | Return the damage multiplier, 1 for no change.
+## @hook process(delta: float) -> void | 在流派启用时逐帧更新。 | Update while the school is active.

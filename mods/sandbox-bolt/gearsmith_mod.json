@@ -1,0 +1,83 @@
+{
+  "api_version": 3,
+  "id": "gearsmith.sandbox_bolt",
+  "name": "Ember Bolt",
+  "name_zh": "余火法弹",
+  "name_en": "Ember Bolt",
+  "version": "1.0.0",
+  "author": "GEARSMITH",
+  "logo": "assets/mod-logo.png",
+  "cover": "assets/covers/ember-bolt.png",
+  "description_zh": "长按蓄力，松手射出法弹。\n\n余火法杖蓄满后可穿透一个额外目标。余火试射开局直接装备法杖，穿过两张手工布置的地窖地图。",
+  "description_en": "Hold to charge a bolt, then release to fire.\n\nAt full charge the Ember Rod pierces one extra enemy. Ember Practice starts with the rod equipped and takes you through two handcrafted cellar maps.",
+  "content": {
+    "items": [{
+      "id": "ember_rod",
+      "base": "oak_staff",
+      "kind": "@ember_rod",
+      "name_zh": "余火法杖",
+      "name_en": "Ember Rod",
+      "description_zh": "放出一道暖色法弹。",
+      "description_en": "Fires a warm bolt."
+    }],
+    "weapon_lines": [{
+      "id": "ember_rod",
+      "class": "ranged",
+      "complexity": 1,
+      "base": "@ember_rod",
+      "advanced": "@ember_rod",
+      "rune": "fire",
+      "moves_script": "scripts/ember_bolt.sgd",
+      "moves": {}
+    }],
+    "rooms": [{
+      "id": "practice_vault",
+      "layout": "challenge_map",
+      "biome": 0,
+      "rows": [
+        "###############",
+        "#.............#",
+        "#.......e.....#",
+        "#.............#",
+        "#.@......e..X.#",
+        "#.............#",
+        "#...##........#",
+        "#...##.....z..#",
+        "#.............#",
+        "###############"
+      ]
+    }, {
+      "id": "pillared_vault",
+      "layout": "challenge_map",
+      "biome": 0,
+      "components": [
+        {"kind": "wood_crate", "at": [2, 2], "sprite": "assets/sprites/practice_crates.png"},
+        {"kind": "wood_crate", "at": [3, 2]},
+        {"kind": "water_barrel", "at": [4, 2]},
+        {"kind": "brick", "at": [6, 4]},
+        {"kind": "oil_barrel", "at": [5, 4]}
+      ],
+      "rows": [
+        "#################",
+        "#...............#",
+        "#.....#....e....#",
+        "#.....#......X..#",
+        "#.........#.....#",
+        "#..@......#.....#",
+        "#.....#.........#",
+        "#.....#..z......#",
+        "#...........z...#",
+        "#...............#",
+        "#################"
+      ]
+    }],
+    "challenges": [{
+      "id": "ember_practice",
+      "name_zh": "余火试射",
+      "name_en": "Ember Practice",
+      "seed": 16201,
+      "starting_weapon": "@ember_rod",
+      "maps": ["@practice_vault", "@pillared_vault"]
+    }]
+  }
+}

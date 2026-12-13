@@ -1,0 +1,16 @@
+trait_name GearsmithCharacter
+## What a character script must have (Mod API 4; a manifest "characters"
+## entry): its figure as data. The game asks figure() once when the mod is
+## enabled and closes the script. Fields (as CharacterDef, all optional but
+## size and animations): name_key, size (Vector2i), animations {anim: frames},
+## fallback, anchors {feet, core, chest, pivot, hand, off_hand, back, head},
+## bands, moves {anim: [[bob, breathe, lean]...]}, overrides
+## {anim: {frame: {anchor: Vector2}}}, hand_angle, fixed_look, playable.
+## zh: 角色脚本只在启用时取得 figure() 的造型数据。主角图像帧由清单声明。
+
+## Called once with the only object this script may reach.
+## zh: 初始化时收到该脚本唯一的宿主接口。
+@abstract func mod_init(api: GearsmithApi) -> void
+## The data describing this character’s appearance.
+## zh: 返回角色造型数据。
+@abstract func figure() -> Dictionary

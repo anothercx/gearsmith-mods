@@ -1,0 +1,2533 @@
+{
+  "api_version": 4,
+  "manifest_api_version": 3,
+  "host": {
+    "trait": "GearsmithApi",
+    "file": "mods_sdk/gearsmith_api.sgd",
+    "sha256": "c6a4c19f7a4c60fe9881f924f70dbb6adc60cb9c5012cf44acc9c4db03f4cbf1",
+    "description": {
+      "zh": "这是沙盒脚本的宿主接口。使用普通数值、向量、颜色、字符串、数组和字典。敌人和队友用编号引用，时间用秒，坐标用世界像素。清单的 api_version 仍填 3。",
+      "en": "Everything a mod script may ask of the game (Mod API 4, sandboxed). The mod gets one object of this kind in mod_init and nothing else: no nodes, no files, no network, no clipboard. Every value in and out is a number, a vector, a colour, a string, an array or a dictionary of those. Foes and teammates are named by an integer id; positions are world pixels; times are seconds. The game clamps every argument (counts, radii, times, damage scales), so a wrong number never breaks a run."
+    },
+    "required": [
+      {
+        "name": "log",
+        "parameters": [
+          {
+            "name": "text",
+            "type": "String"
+          }
+        ],
+        "returns": "void",
+        "signature": "log(text: String) -> void",
+        "description": {
+          "zh": "向模组诊断记录追加一行。",
+          "en": "One line to the mod log."
+        },
+        "group": "general",
+        "allowed_parts": []
+      },
+      {
+        "name": "numbers",
+        "parameters": [
+          {
+            "name": "slot",
+            "type": "String"
+          }
+        ],
+        "returns": "Dictionary",
+        "signature": "numbers(slot: String) -> Dictionary",
+        "description": {
+          "zh": "读取该武器线指定招式栏的清单数值。招式栏可用 light、hold、finisher、skill。",
+          "en": "The numbers of this weapon line's move `slot` (\"light\", \"hold\", \"finisher\", \"skill\") from the manifest."
+        },
+        "group": "general",
+        "allowed_parts": []
+      },
+      {
+        "name": "move_id",
+        "parameters": [
+          {
+            "name": "slot",
+            "type": "String"
+          }
+        ],
+        "returns": "String",
+        "signature": "move_id(slot: String) -> String",
+        "description": {
+          "zh": "返回该武器线招式的完整 ID，格式为 `<line>.<slot>`。",
+          "en": "The full move id of `slot` on this line (\"<line>.<slot>\")."
+        },
+        "group": "general",
+        "allowed_parts": []
+      },
+      {
+        "name": "hero_position",
+        "parameters": [],
+        "returns": "Vector2",
+        "signature": "hero_position() -> Vector2",
+        "description": {
+          "zh": "返回主角脚底的世界坐标。",
+          "en": "Feet position."
+        },
+        "group": "the hero",
+        "allowed_parts": []
+      },
+      {
+        "name": "hero_point",
+        "parameters": [
+          {
+            "name": "name",
+            "type": "String"
+          }
+        ],
+        "returns": "Vector2",
+        "signature": "hero_point(name: String) -> Vector2",
+        "description": {
+          "zh": "返回 hand、head 或 feet 对应的世界坐标。",
+          "en": "A point on the hero's body: \"hand\", \"head\" or \"feet\"."
+        },
+        "group": "the hero",
+        "allowed_parts": []
+      },
+      {
+        "name": "facing",
+        "parameters": [],
+        "returns": "Vector2",
+        "signature": "facing() -> Vector2",
+        "description": {
+          "zh": "返回主角朝向的单位向量。",
+          "en": "The way the hero faces (unit vector)."
+        },
+        "group": "the hero",
+        "allowed_parts": []
+      },
+      {
+        "name": "set_facing",
+        "parameters": [
+          {
+            "name": "dir",
+            "type": "Vector2"
+          }
+        ],
+        "returns": "void",
+        "signature": "set_facing(dir: Vector2) -> void",
+        "description": {
+          "zh": "设置主角朝向，朝向会归一化。",
+          "en": "Sets the hero facing to the normalized direction."
+        },
+        "group": "the hero",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "aim",
+        "parameters": [
+          {
+            "name": "reach",
+            "type": "float"
+          }
+        ],
+        "returns": "Vector2",
+        "signature": "aim(reach: float) -> Vector2",
+        "description": {
+          "zh": "返回瞄准的单位向量。reach 是手柄瞄准辅助的取样距离。",
+          "en": "The aim as a unit vector (`reach` ahead for pad aim assist)."
+        },
+        "group": "the hero",
+        "allowed_parts": []
+      },
+      {
+        "name": "attack_direction",
+        "parameters": [],
+        "returns": "Vector2",
+        "signature": "attack_direction() -> Vector2",
+        "description": {
+          "zh": "返回这次攻击的方向，无攻击时为零向量。",
+          "en": "The direction of the strike being played (ZERO when none)."
+        },
+        "group": "the hero",
+        "allowed_parts": []
+      },
+      {
+        "name": "strike",
+        "parameters": [],
+        "returns": "Dictionary",
+        "signature": "strike() -> Dictionary",
+        "description": {
+          "zh": "返回当前攻击的 live、move、light_step、progress。",
+          "en": "The strike playing now: {live, move, light_step, progress}."
+        },
+        "group": "the hero",
+        "allowed_parts": []
+      },
+      {
+        "name": "keep_combo_open",
+        "parameters": [],
+        "returns": "void",
+        "signature": "keep_combo_open() -> void",
+        "description": {
+          "zh": "将轻击连段窗口延长到当前攻击结束之后。",
+          "en": "Keeps the light combo window open past the strike."
+        },
+        "group": "the hero",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "hold_charge",
+        "parameters": [],
+        "returns": "Dictionary",
+        "signature": "hold_charge() -> Dictionary",
+        "description": {
+          "zh": "返回本武器线是否在蓄力及其 0 到 1 的进度，键为 charging 和 charge。",
+          "en": "This line's hold: {charging, charge} (charge 0..1)."
+        },
+        "group": "the hero",
+        "allowed_parts": []
+      },
+      {
+        "name": "hero_pose",
+        "parameters": [
+          {
+            "name": "side",
+            "type": "float"
+          },
+          {
+            "name": "squash",
+            "type": "Vector2"
+          },
+          {
+            "name": "angle",
+            "type": "float"
+          },
+          {
+            "name": "lift",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "hero_pose(side: float, squash: Vector2, angle: float, lift: float) -> void",
+        "description": {
+          "zh": "设置主角姿势，给定左右朝向、缩放、旋转弧度和抬高像素。",
+          "en": "Poses the hero's body: side (-1/1), squash, turn (radians), lift (px up)."
+        },
+        "group": "the hero",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "hero_unpose",
+        "parameters": [],
+        "returns": "void",
+        "signature": "hero_unpose() -> void",
+        "description": {
+          "zh": "恢复主角姿势。",
+          "en": "Restores the hero pose."
+        },
+        "group": "the hero",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "hero_attack_anim",
+        "parameters": [],
+        "returns": "void",
+        "signature": "hero_attack_anim() -> void",
+        "description": {
+          "zh": "播放一次主角攻击动画。",
+          "en": "Plays the hero's attack frames once."
+        },
+        "group": "the hero",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "show_held_weapon",
+        "parameters": [
+          {
+            "name": "visible",
+            "type": "bool"
+          }
+        ],
+        "returns": "void",
+        "signature": "show_held_weapon(visible: bool) -> void",
+        "description": {
+          "zh": "显示或隐藏手上的武器。",
+          "en": "Shows or hides the weapon in the hero's hand."
+        },
+        "group": "the hero",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "foes",
+        "parameters": [],
+        "returns": "Array",
+        "signature": "foes() -> Array",
+        "description": {
+          "zh": "列出活着的敌人，每项含 id、position、hp、boss。",
+          "en": "Living foes in play: [{id, position, hp, boss}]."
+        },
+        "group": "the world",
+        "allowed_parts": []
+      },
+      {
+        "name": "foes_in_strip",
+        "parameters": [
+          {
+            "name": "from",
+            "type": "Vector2"
+          },
+          {
+            "name": "dir",
+            "type": "Vector2"
+          },
+          {
+            "name": "length",
+            "type": "float"
+          },
+          {
+            "name": "half",
+            "type": "float"
+          },
+          {
+            "name": "back",
+            "type": "float"
+          }
+        ],
+        "returns": "Array",
+        "signature": "foes_in_strip(from: Vector2, dir: Vector2, length: float, half: float, back: float) -> Array",
+        "description": {
+          "zh": "列出身体碰到有向长条的敌人。back 表示起点后方延伸的长度。",
+          "en": "Foes whose body touches the strip from `from` along `dir`."
+        },
+        "group": "the world",
+        "allowed_parts": []
+      },
+      {
+        "name": "foes_in_arc",
+        "parameters": [
+          {
+            "name": "origin",
+            "type": "Vector2"
+          },
+          {
+            "name": "dir",
+            "type": "Vector2"
+          },
+          {
+            "name": "reach",
+            "type": "float"
+          },
+          {
+            "name": "half",
+            "type": "float"
+          }
+        ],
+        "returns": "Array",
+        "signature": "foes_in_arc(origin: Vector2, dir: Vector2, reach: float, half: float) -> Array",
+        "description": {
+          "zh": "列出身体碰到扇形的敌人。half 是从中央方向到边缘的弧度。",
+          "en": "Foes whose body is inside the arc of `half` radians round `dir`."
+        },
+        "group": "the world",
+        "allowed_parts": []
+      },
+      {
+        "name": "foes_in_circle",
+        "parameters": [
+          {
+            "name": "center",
+            "type": "Vector2"
+          },
+          {
+            "name": "radius",
+            "type": "float"
+          }
+        ],
+        "returns": "Array",
+        "signature": "foes_in_circle(center: Vector2, radius: float) -> Array",
+        "description": {
+          "zh": "列出身体碰到圆形范围的敌人。",
+          "en": "Foes whose body touches the circle."
+        },
+        "group": "the world",
+        "allowed_parts": []
+      },
+      {
+        "name": "foe",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "int"
+          }
+        ],
+        "returns": "Dictionary",
+        "signature": "foe(id: int) -> Dictionary",
+        "description": {
+          "zh": "按编号查询活着的敌人。目标不存在时返回空字典。",
+          "en": "One foe by id ({} when gone)."
+        },
+        "group": "the world",
+        "allowed_parts": []
+      },
+      {
+        "name": "line_clear",
+        "parameters": [
+          {
+            "name": "from",
+            "type": "Vector2"
+          },
+          {
+            "name": "to",
+            "type": "Vector2"
+          }
+        ],
+        "returns": "bool",
+        "signature": "line_clear(from: Vector2, to: Vector2) -> bool",
+        "description": {
+          "zh": "判断两点之间是否没有实体阻挡。",
+          "en": "Whether nothing solid lies between two points."
+        },
+        "group": "the world",
+        "allowed_parts": []
+      },
+      {
+        "name": "nearest_floor",
+        "parameters": [
+          {
+            "name": "point",
+            "type": "Vector2"
+          }
+        ],
+        "returns": "Vector2",
+        "signature": "nearest_floor(point: Vector2) -> Vector2",
+        "description": {
+          "zh": "返回最近的可行走位置。",
+          "en": "The nearest walkable point."
+        },
+        "group": "the world",
+        "allowed_parts": []
+      },
+      {
+        "name": "mates",
+        "parameters": [],
+        "returns": "Array",
+        "signature": "mates() -> Array",
+        "description": {
+          "zh": "列出其他活着的英雄，包含 id、position 和 remote。",
+          "en": "Other living heroes: [{id, position}]."
+        },
+        "group": "the world",
+        "allowed_parts": []
+      },
+      {
+        "name": "move_mate",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "at",
+            "type": "Vector2"
+          }
+        ],
+        "returns": "void",
+        "signature": "move_mate(id: int, at: Vector2) -> void",
+        "description": {
+          "zh": "将编号对应的队友移至给定位置，用于抛接玩法。",
+          "en": "Moves a teammate (a toss)."
+        },
+        "group": "the world",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "hit",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "scale",
+            "type": "float"
+          },
+          {
+            "name": "impulse",
+            "type": "Vector2"
+          },
+          {
+            "name": "slot",
+            "type": "String"
+          }
+        ],
+        "returns": "void",
+        "signature": "hit(id: int, scale: float, impulse: Vector2, slot: String) -> void",
+        "description": {
+          "zh": "用该武器线的招式对目标结算武器伤害、暴击和符文。scale 是伤害倍率。",
+          "en": "One weapon hit of this line's move `slot` on foe `id`: the hero's damage times `scale`, crit rolled, runes run."
+        },
+        "group": "doing things",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "launch_bolt",
+        "parameters": [
+          {
+            "name": "dir",
+            "type": "Vector2"
+          },
+          {
+            "name": "speed",
+            "type": "float"
+          },
+          {
+            "name": "life",
+            "type": "float"
+          },
+          {
+            "name": "scale",
+            "type": "float"
+          },
+          {
+            "name": "tint",
+            "type": "Color"
+          },
+          {
+            "name": "pierce",
+            "type": "int"
+          },
+          {
+            "name": "slot",
+            "type": "String"
+          }
+        ],
+        "returns": "bool",
+        "signature": "launch_bolt(dir: Vector2, speed: float, life: float, scale: float, tint: Color, pierce: int, slot: String) -> bool",
+        "description": {
+          "zh": "用正常碰撞和武器符文，从主角手上发射友方弹道。仅武器线。速度限 40 到 800 像素每秒，寿命限 0.05 到 2 秒，伤害倍率限 0 到 12，穿透限 0 到 3。每条武器线最多同时 16 发。返回是否发射。",
+          "en": "Launch a friendly bolt from the hero’s hand using normal collision and weapon runes. Weapon lines only. Speed 40–800 px/s, lifetime 0.05–2 s, damage scale 0–12, pierce 0–3. At most 16 in flight per line. Returns whether it was launched."
+        },
+        "group": "doing things",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "lift_foe",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "time",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "lift_foe(id: int, time: float) -> void",
+        "description": {
+          "zh": "将非首领敌人挑空一段时间。",
+          "en": "Throws foe `id` into the air for `time` (never a boss)."
+        },
+        "group": "doing things",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "spin_foe",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "angle",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "spin_foe(id: int, angle: float) -> void",
+        "description": {
+          "zh": "按弧度旋转目标敌人的外观。传 0 恢复。",
+          "en": "Turns foe `id`'s body (radians); 0 puts it back."
+        },
+        "group": "doing things",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "shake",
+        "parameters": [
+          {
+            "name": "amount",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "shake(amount: float) -> void",
+        "description": {
+          "zh": "提高镜头震动到 0 到 8 的指定强度。",
+          "en": "Camera shake (0..8)."
+        },
+        "group": "doing things",
+        "allowed_parts": []
+      },
+      {
+        "name": "hit_stop",
+        "parameters": [
+          {
+            "name": "time",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "hit_stop(time: float) -> void",
+        "description": {
+          "zh": "暂停动作一小段时间，用于重击反馈。",
+          "en": "Freezes the action for `time` (a heavy hit)."
+        },
+        "group": "doing things",
+        "allowed_parts": []
+      },
+      {
+        "name": "sound",
+        "parameters": [
+          {
+            "name": "name",
+            "type": "String"
+          },
+          {
+            "name": "db",
+            "type": "float"
+          },
+          {
+            "name": "pitch",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "sound(name: String, db: float, pitch: float) -> void",
+        "description": {
+          "zh": "播放该武器线清单 sounds 中登记的音效。",
+          "en": "Plays sound `name` from this line's manifest \"sounds\"."
+        },
+        "group": "doing things",
+        "allowed_parts": []
+      },
+      {
+        "name": "noise",
+        "parameters": [
+          {
+            "name": "at",
+            "type": "Vector2"
+          },
+          {
+            "name": "radius",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "noise(at: Vector2, radius: float) -> void",
+        "description": {
+          "zh": "让指定位置附近的敌人听见响动。",
+          "en": "Foes within `radius` of `at` hear it."
+        },
+        "group": "doing things",
+        "allowed_parts": []
+      },
+      {
+        "name": "sparks",
+        "parameters": [
+          {
+            "name": "at",
+            "type": "Vector2"
+          },
+          {
+            "name": "dir",
+            "type": "Vector2"
+          },
+          {
+            "name": "colors",
+            "type": "Array"
+          },
+          {
+            "name": "count",
+            "type": "int"
+          }
+        ],
+        "returns": "void",
+        "signature": "sparks(at: Vector2, dir: Vector2, colors: Array, count: int) -> void",
+        "description": {
+          "zh": "从指定位置向给定方向成批喷出火花。",
+          "en": "A spray of sparks from `at` along `dir`."
+        },
+        "group": "doing things",
+        "allowed_parts": []
+      },
+      {
+        "name": "spark",
+        "parameters": [
+          {
+            "name": "at",
+            "type": "Vector2"
+          },
+          {
+            "name": "velocity",
+            "type": "Vector2"
+          },
+          {
+            "name": "color",
+            "type": "Color"
+          },
+          {
+            "name": "life",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "spark(at: Vector2, velocity: Vector2, color: Color, life: float) -> void",
+        "description": {
+          "zh": "生成一颗火花。",
+          "en": "One spark."
+        },
+        "group": "doing things",
+        "allowed_parts": []
+      },
+      {
+        "name": "finisher_runes",
+        "parameters": [
+          {
+            "name": "at",
+            "type": "Vector2"
+          },
+          {
+            "name": "slot",
+            "type": "String"
+          }
+        ],
+        "returns": "void",
+        "signature": "finisher_runes(at: Vector2, slot: String) -> void",
+        "description": {
+          "zh": "触发指定攻击位置的终结击符文。",
+          "en": "Runs the runes that fire on a finisher, at `at`."
+        },
+        "group": "doing things",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "break_props",
+        "parameters": [
+          {
+            "name": "center",
+            "type": "Vector2"
+          },
+          {
+            "name": "radius",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "break_props(center: Vector2, radius: float) -> void",
+        "description": {
+          "zh": "打碎圆形范围内的木桶、箱子等物件。",
+          "en": "Breaks barrels and crates in a circle / along a line."
+        },
+        "group": "doing things",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "break_props_line",
+        "parameters": [
+          {
+            "name": "from",
+            "type": "Vector2"
+          },
+          {
+            "name": "to",
+            "type": "Vector2"
+          },
+          {
+            "name": "width",
+            "type": "float"
+          },
+          {
+            "name": "heavy",
+            "type": "bool"
+          }
+        ],
+        "returns": "void",
+        "signature": "break_props_line(from: Vector2, to: Vector2, width: float, heavy: bool) -> void",
+        "description": {
+          "zh": "打碎线段附近的木桶、箱子等物件。",
+          "en": "Breaks props along a line."
+        },
+        "group": "doing things",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "attack_motion",
+        "parameters": [
+          {
+            "name": "duration",
+            "type": "float"
+          },
+          {
+            "name": "angles",
+            "type": "Array"
+          },
+          {
+            "name": "strike_end",
+            "type": "float"
+          },
+          {
+            "name": "trail",
+            "type": "String"
+          },
+          {
+            "name": "radius",
+            "type": "float"
+          }
+        ],
+        "returns": "Dictionary",
+        "signature": "attack_motion(duration: float, angles: Array, strike_end: float, trail: String, radius: float) -> Dictionary",
+        "description": {
+          "zh": "构造供 light_profile 或 finisher_profile 返回的攻击动作。",
+          "en": "A strike profile for light_profile / finisher_profile to return."
+        },
+        "group": "doing things",
+        "allowed_parts": []
+      },
+      {
+        "name": "later",
+        "parameters": [
+          {
+            "name": "seconds",
+            "type": "float"
+          },
+          {
+            "name": "hook",
+            "type": "String"
+          },
+          {
+            "name": "args",
+            "type": "Array"
+          }
+        ],
+        "returns": "void",
+        "signature": "later(seconds: float, hook: String, args: Array) -> void",
+        "description": {
+          "zh": "战斗中延迟 0 到 4 秒调用本脚本的函数。每个队列最多等候 64 项，整个游戏每帧最多执行 16 项。到期但未执行的回调继续等候。",
+          "en": "Calls this script's own function `hook` with `args` after `seconds` (0..4), while the run goes on. At most 64 wait in a queue. Across all scripts, at most 16 callbacks run per game frame. Extra due calls wait."
+        },
+        "group": "timing",
+        "allowed_parts": []
+      },
+      {
+        "name": "look",
+        "parameters": [
+          {
+            "name": "shape",
+            "type": "String"
+          },
+          {
+            "name": "life",
+            "type": "float"
+          },
+          {
+            "name": "fields",
+            "type": "Dictionary"
+          },
+          {
+            "name": "wait",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "look(shape: String, life: float, fields: Dictionary, wait: float) -> void",
+        "description": {
+          "zh": "登记由该改造的 draw_look 绘制的短效外观。fields 带自定义数据，wait 是延迟秒数。",
+          "en": "A short look of the effect kind being asked (drawn by its draw_look while it lives): `fields` are yours, `wait` delays it (s). Upgrade scripts only."
+        },
+        "group": "upgrade effects",
+        "allowed_parts": [
+          "upgrade"
+        ]
+      },
+      {
+        "name": "upgrade_hit",
+        "parameters": [
+          {
+            "name": "upgrade",
+            "type": "String"
+          },
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "scale",
+            "type": "float"
+          },
+          {
+            "name": "push",
+            "type": "Vector2"
+          }
+        ],
+        "returns": "void",
+        "signature": "upgrade_hit(upgrade: String, id: int, scale: float, push: Vector2) -> void",
+        "description": {
+          "zh": "用改造 p.id 对编号敌人造成武器伤害乘以 scale 的一次命中。",
+          "en": "One hit of upgrade `upgrade` (p.id) on foe `id`: `scale` x the weapon's damage."
+        },
+        "group": "upgrade effects",
+        "allowed_parts": [
+          "upgrade"
+        ]
+      },
+      {
+        "name": "upgrade_ring_hit",
+        "parameters": [
+          {
+            "name": "upgrade",
+            "type": "String"
+          },
+          {
+            "name": "center",
+            "type": "Vector2"
+          },
+          {
+            "name": "radius",
+            "type": "float"
+          },
+          {
+            "name": "scale",
+            "type": "float"
+          },
+          {
+            "name": "push",
+            "type": "float"
+          }
+        ],
+        "returns": "Array",
+        "signature": "upgrade_ring_hit(upgrade: String, center: Vector2, radius: float, scale: float, push: float) -> Array",
+        "description": {
+          "zh": "伤害圆形范围内的所有敌人并返回编号。负推力把敌人往里拉。",
+          "en": "Hits every body touching the circle, pushed out from it (push < 0 pulls in); returns the ids it caught."
+        },
+        "group": "upgrade effects",
+        "allowed_parts": [
+          "upgrade"
+        ]
+      },
+      {
+        "name": "upgrade_line_hit",
+        "parameters": [
+          {
+            "name": "upgrade",
+            "type": "String"
+          },
+          {
+            "name": "from",
+            "type": "Vector2"
+          },
+          {
+            "name": "to",
+            "type": "Vector2"
+          },
+          {
+            "name": "half",
+            "type": "float"
+          },
+          {
+            "name": "scale",
+            "type": "float"
+          },
+          {
+            "name": "push",
+            "type": "float"
+          }
+        ],
+        "returns": "Array",
+        "signature": "upgrade_line_hit(upgrade: String, from: Vector2, to: Vector2, half: float, scale: float, push: float) -> Array",
+        "description": {
+          "zh": "伤害线段两侧各 half 范围内的敌人并返回编号。",
+          "en": "Hits every body touching the segment (`half` either side); returns ids."
+        },
+        "group": "upgrade effects",
+        "allowed_parts": [
+          "upgrade"
+        ]
+      },
+      {
+        "name": "line_ask",
+        "parameters": [
+          {
+            "name": "name",
+            "type": "String"
+          }
+        ],
+        "returns": "Dictionary",
+        "signature": "line_ask(name: String) -> Dictionary",
+        "description": {
+          "zh": "查询武器线的 hold_line、skill_span 或 clones。返回含 value 的字典，无答案时为空。",
+          "en": "What the hero's weapon line answers to `name`: \"hold_line\" ({from, dir, length, delay} or {}), \"skill_span\" (seconds), \"clones\" ([{at}]). {\"value\": answer}, {} when the line has no answer."
+        },
+        "group": "upgrade effects",
+        "allowed_parts": []
+      },
+      {
+        "name": "number",
+        "parameters": [
+          {
+            "name": "key",
+            "type": "String"
+          }
+        ],
+        "returns": "float",
+        "signature": "number(key: String) -> float",
+        "description": {
+          "zh": "读取本怪物清单 numbers 内的一项数值。",
+          "en": "This monster's number `key` from its manifest \"numbers\"."
+        },
+        "group": "monsters",
+        "allowed_parts": [
+          "monster"
+        ]
+      },
+      {
+        "name": "windup",
+        "parameters": [
+          {
+            "name": "seconds",
+            "type": "float"
+          }
+        ],
+        "returns": "float",
+        "signature": "windup(seconds: float) -> float",
+        "description": {
+          "zh": "按本局难度换算预警时间。",
+          "en": "A wind-up or a rest of `seconds` at the run's difficulty."
+        },
+        "group": "monsters",
+        "allowed_parts": []
+      },
+      {
+        "name": "interval",
+        "parameters": [
+          {
+            "name": "seconds",
+            "type": "float"
+          }
+        ],
+        "returns": "float",
+        "signature": "interval(seconds: float) -> float",
+        "description": {
+          "zh": "按本局难度换算出招间隔。",
+          "en": "Scales the recovery interval for run difficulty."
+        },
+        "group": "monsters",
+        "allowed_parts": []
+      },
+      {
+        "name": "walk",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "step",
+            "type": "Vector2"
+          }
+        ],
+        "returns": "Vector2",
+        "signature": "walk(id: int, step: Vector2) -> Vector2",
+        "description": {
+          "zh": "把本部件所属怪物沿 step 移动，受墙阻挡，并返回最终位置。",
+          "en": "Moves monster `id` (of this script's kind) by `step`, stopped by walls; returns where it ends up."
+        },
+        "group": "monsters",
+        "allowed_parts": [
+          "monster"
+        ]
+      },
+      {
+        "name": "chase_point",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "int"
+          }
+        ],
+        "returns": "Vector2",
+        "signature": "chase_point(id: int) -> Vector2",
+        "description": {
+          "zh": "取得该怪物朝所追英雄前进的下一处坐标。",
+          "en": "The next point on monster `id`'s way to its hero."
+        },
+        "group": "monsters",
+        "allowed_parts": [
+          "monster"
+        ]
+      },
+      {
+        "name": "pose",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "anim",
+            "type": "String"
+          },
+          {
+            "name": "frame",
+            "type": "int"
+          },
+          {
+            "name": "at",
+            "type": "Vector2"
+          }
+        ],
+        "returns": "void",
+        "signature": "pose(id: int, anim: String, frame: int, at: Vector2) -> void",
+        "description": {
+          "zh": "在与原位置接近的 at 绘制该怪物，定格在 anim 的 frame。",
+          "en": "Shows monster `id` at frame `frame` of `anim` (held), its feet drawn at `at` (near the monster: a lift, a shake)."
+        },
+        "group": "monsters",
+        "allowed_parts": [
+          "monster"
+        ]
+      },
+      {
+        "name": "face_left",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "left",
+            "type": "bool"
+          }
+        ],
+        "returns": "void",
+        "signature": "face_left(id: int, left: bool) -> void",
+        "description": {
+          "zh": "指定怪物是否面向左侧。",
+          "en": "Sets whether the monster faces left."
+        },
+        "group": "monsters",
+        "allowed_parts": [
+          "monster"
+        ]
+      },
+      {
+        "name": "kin",
+        "parameters": [],
+        "returns": "Array",
+        "signature": "kin() -> Array",
+        "description": {
+          "zh": "返回这一类活着的怪物，结构与 me 相同但没有 target。",
+          "en": "Every living monster of this script's kind, as `me` (without target)."
+        },
+        "group": "monsters",
+        "allowed_parts": [
+          "monster"
+        ]
+      },
+      {
+        "name": "heroes_near",
+        "parameters": [
+          {
+            "name": "at",
+            "type": "Vector2"
+          },
+          {
+            "name": "radius",
+            "type": "float"
+          }
+        ],
+        "returns": "Array",
+        "signature": "heroes_near(at: Vector2, radius: float) -> Array",
+        "description": {
+          "zh": "返回范围内活着的英雄，包含 slot、position、open。open 表示未被另一只怪物困住。",
+          "en": "Living heroes whose body is within `radius`: [{slot, position, open}] (`open`: not already held by another monster)."
+        },
+        "group": "monsters",
+        "allowed_parts": [
+          "monster"
+        ]
+      },
+      {
+        "name": "hurt_hero",
+        "parameters": [
+          {
+            "name": "slot",
+            "type": "int"
+          },
+          {
+            "name": "damage",
+            "type": "float"
+          },
+          {
+            "name": "from",
+            "type": "Vector2"
+          }
+        ],
+        "returns": "void",
+        "signature": "hurt_hero(slot: int, damage: float, from: Vector2) -> void",
+        "description": {
+          "zh": "对指定联机席位的英雄结算一次怪物伤害。",
+          "en": "Applies a monster hit to the specified hero slot."
+        },
+        "group": "monsters",
+        "allowed_parts": [
+          "monster"
+        ]
+      },
+      {
+        "name": "push_hero",
+        "parameters": [
+          {
+            "name": "slot",
+            "type": "int"
+          },
+          {
+            "name": "velocity",
+            "type": "Vector2"
+          }
+        ],
+        "returns": "void",
+        "signature": "push_hero(slot: int, velocity: Vector2) -> void",
+        "description": {
+          "zh": "推开指定席位的英雄。",
+          "en": "Pushes the hero in that slot."
+        },
+        "group": "monsters",
+        "allowed_parts": [
+          "monster"
+        ]
+      },
+      {
+        "name": "fence_hero",
+        "parameters": [
+          {
+            "name": "slot",
+            "type": "int"
+          },
+          {
+            "name": "center",
+            "type": "Vector2"
+          },
+          {
+            "name": "radius",
+            "type": "float"
+          },
+          {
+            "name": "squash",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "fence_hero(slot: int, center: Vector2, radius: float, squash: float) -> void",
+        "description": {
+          "zh": "将本机负责的英雄留在地面椭圆内。更新钩子和绘制钩子均可调用。",
+          "en": "Keeps the hero of `slot` inside a ground ellipse, on this machine only (call it from update and from draw: each machine holds its own hero)."
+        },
+        "group": "monsters",
+        "allowed_parts": [
+          "monster"
+        ]
+      },
+      {
+        "name": "label",
+        "parameters": [
+          {
+            "name": "at",
+            "type": "Vector2"
+          },
+          {
+            "name": "key",
+            "type": "String"
+          },
+          {
+            "name": "color",
+            "type": "Color"
+          }
+        ],
+        "returns": "void",
+        "signature": "label(at: Vector2, key: String, color: Color) -> void",
+        "description": {
+          "zh": "显示本模组 strings.csv 中的短提示。",
+          "en": "A word over the field: `key` from this mod's strings.csv."
+        },
+        "group": "monsters",
+        "allowed_parts": [
+          "monster"
+        ]
+      },
+      {
+        "name": "warn",
+        "parameters": [
+          {
+            "name": "hot",
+            "type": "bool"
+          }
+        ],
+        "returns": "Color",
+        "signature": "warn(hot: bool) -> Color",
+        "description": {
+          "zh": "返回当前地点的普通或即将命中的预警色。",
+          "en": "The ground's warning colours here: a wind-up (`hot` false) and its last moment (`hot` true); they change with the place so they always read."
+        },
+        "group": "monsters",
+        "allowed_parts": []
+      },
+      {
+        "name": "game_sound",
+        "parameters": [
+          {
+            "name": "name",
+            "type": "String"
+          },
+          {
+            "name": "db",
+            "type": "float"
+          },
+          {
+            "name": "pitch",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "game_sound(name: String, db: float, pitch: float) -> void",
+        "description": {
+          "zh": "播放游戏允许的战斗音效，例如 swing、heavy、hit、block、clang。",
+          "en": "A sound of the game's own fights: swing, heavy, hit, block, clang ..."
+        },
+        "group": "monsters",
+        "allowed_parts": [
+          "monster"
+        ]
+      },
+      {
+        "name": "school_level",
+        "parameters": [],
+        "returns": "int",
+        "signature": "school_level() -> int",
+        "description": {
+          "zh": "返回流派当前的 0、2、4 或 6 档。",
+          "en": "The woken tier of this school: 0, 2, 4 or 6."
+        },
+        "group": "schools",
+        "allowed_parts": [
+          "school"
+        ]
+      },
+      {
+        "name": "school_hit",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "scale",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "school_hit(id: int, scale: float) -> void",
+        "description": {
+          "zh": "对目标结算武器伤害乘以 scale 的流派命中。",
+          "en": "A hit of the school on foe `id`: `scale` x the weapon's damage."
+        },
+        "group": "schools",
+        "allowed_parts": [
+          "school"
+        ]
+      },
+      {
+        "name": "daze",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "seconds",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "daze(id: int, seconds: float) -> void",
+        "description": {
+          "zh": "使非首领目标短暂眩晕。",
+          "en": "Dazes foe `id` for `seconds` (never a boss)."
+        },
+        "group": "schools",
+        "allowed_parts": [
+          "school"
+        ]
+      },
+      {
+        "name": "ring_fx",
+        "parameters": [
+          {
+            "name": "at",
+            "type": "Vector2"
+          },
+          {
+            "name": "radius",
+            "type": "float"
+          },
+          {
+            "name": "color",
+            "type": "Color"
+          },
+          {
+            "name": "speed",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "ring_fx(at: Vector2, radius: float, color: Color, speed: float) -> void",
+        "description": {
+          "zh": "在指定位置绘制一个向外扩散的光圈。",
+          "en": "A ring of light spreading from `at`."
+        },
+        "group": "schools",
+        "allowed_parts": []
+      },
+      {
+        "name": "foe_get",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "key",
+            "type": "String"
+          }
+        ],
+        "returns": "float",
+        "signature": "foe_get(id: int, key: String) -> float",
+        "description": {
+          "zh": "读取该模组在敌人身上的数字标记。没有标记时返回 0。",
+          "en": "This mod's mark `key` on foe `id` (0 when none) / sets it (a number)."
+        },
+        "group": "schools",
+        "allowed_parts": [
+          "school"
+        ]
+      },
+      {
+        "name": "foe_set",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "key",
+            "type": "String"
+          },
+          {
+            "name": "value",
+            "type": "float"
+          }
+        ],
+        "returns": "void",
+        "signature": "foe_set(id: int, key: String, value: float) -> void",
+        "description": {
+          "zh": "在敌人身上写入该模组的数字标记。",
+          "en": "Writes the mod’s numeric mark on a foe."
+        },
+        "group": "schools",
+        "allowed_parts": [
+          "school"
+        ]
+      }
+    ],
+    "optional": []
+  },
+  "parts": [
+    {
+      "trait": "GearsmithCharacter",
+      "file": "mods_sdk/gearsmith_character.sgd",
+      "sha256": "dc99dccc51f30c74d08a12582b2916d44f81aac576f81711cdff7e7917369224",
+      "description": {
+        "zh": "角色脚本只在启用时取得 figure() 的造型数据。主角图像帧由清单声明。",
+        "en": "What a character script must have (Mod API 4; a manifest \"characters\" entry): its figure as data. The game asks figure() once when the mod is enabled and closes the script. Fields (as CharacterDef, all optional but size and animations): name_key, size (Vector2i), animations {anim: frames}, fallback, anchors {feet, core, chest, pivot, hand, off_hand, back, head}, bands, moves {anim: [[bob, breathe, lean]...]}, overrides {anim: {frame: {anchor: Vector2}}}, hand_angle, fixed_look, playable."
+      },
+      "required": [
+        {
+          "name": "mod_init",
+          "parameters": [
+            {
+              "name": "api",
+              "type": "GearsmithApi"
+            }
+          ],
+          "returns": "void",
+          "signature": "mod_init(api: GearsmithApi) -> void",
+          "description": {
+            "zh": "初始化时收到该脚本唯一的宿主接口。",
+            "en": "Called once with the only object this script may reach."
+          },
+          "group": "general",
+          "allowed_parts": []
+        },
+        {
+          "name": "figure",
+          "parameters": [],
+          "returns": "Dictionary",
+          "signature": "figure() -> Dictionary",
+          "description": {
+            "zh": "返回角色造型数据。",
+            "en": "The data describing this character’s appearance."
+          },
+          "group": "general",
+          "allowed_parts": []
+        }
+      ],
+      "optional": [],
+      "kind": "character",
+      "name": {
+        "zh": "角色",
+        "en": "Character"
+      },
+      "manifest_section": "characters"
+    },
+    {
+      "trait": "GearsmithMonster",
+      "file": "mods_sdk/gearsmith_monster.sgd",
+      "sha256": "5dcff992c74d3b1fcfc6d4d2b5b4e089bad918de50928a564239bbdd50d45477",
+      "description": {
+        "zh": "怪物钩子接收普通字典 me。怪物自定义状态由宿主保留并随联机快照传递。",
+        "en": "What a monster script must have (Mod API 4; a manifest \"monsters\" entry). Only mod_init is required. One script serves every monster of its role; each monster is a plain dictionary `me` the game hands in and takes back:   id, position, hp, max_hp, boss, wait, move, stunned, blind, shown,   slowed (bool), target {slot, position, alive} plus every field the script put on it before (its own state: any name the game does not use, numbers, vectors, strings, bools). The game keeps the script's fields on the monster, so co-op guests get them and draw. Of the game's fields a script may change wait, move, shown, stunned (up only), stun_pose, velocity and position (a short step; api.walk for a walk that respects walls). Most hooks return the changed `me`."
+      },
+      "required": [
+        {
+          "name": "mod_init",
+          "parameters": [
+            {
+              "name": "api",
+              "type": "GearsmithApi"
+            }
+          ],
+          "returns": "void",
+          "signature": "mod_init(api: GearsmithApi) -> void",
+          "description": {
+            "zh": "初始化时收到该脚本唯一的宿主接口。",
+            "en": "Called once with the only object this script may reach."
+          },
+          "group": "general",
+          "allowed_parts": []
+        }
+      ],
+      "optional": [
+        {
+          "name": "settle",
+          "parameters": [
+            {
+              "name": "me",
+              "type": "Dictionary"
+            }
+          ],
+          "returns": "Dictionary",
+          "signature": "settle(me: Dictionary) -> Dictionary",
+          "description": {
+            "zh": "怪物生成。",
+            "en": "Monster spawn."
+          }
+        },
+        {
+          "name": "update",
+          "parameters": [
+            {
+              "name": "me",
+              "type": "Dictionary"
+            },
+            {
+              "name": "delta",
+              "type": "float"
+            }
+          ],
+          "returns": "Dictionary",
+          "signature": "update(me: Dictionary, delta: float) -> Dictionary",
+          "description": {
+            "zh": "房主逐帧更新。",
+            "en": "Update once per frame on the host."
+          }
+        },
+        {
+          "name": "interrupt",
+          "parameters": [
+            {
+              "name": "me",
+              "type": "Dictionary"
+            }
+          ],
+          "returns": "Dictionary",
+          "signature": "interrupt(me: Dictionary) -> Dictionary",
+          "description": {
+            "zh": "怪物被晕、冻住或击退。",
+            "en": "Interrupted by a stun, freeze or knockback."
+          }
+        },
+        {
+          "name": "adjust_damage",
+          "parameters": [
+            {
+              "name": "me",
+              "type": "Dictionary"
+            },
+            {
+              "name": "damage",
+              "type": "float"
+            },
+            {
+              "name": "kind",
+              "type": "String"
+            }
+          ],
+          "returns": "Dictionary",
+          "signature": "adjust_damage(me: Dictionary, damage: float, kind: String) -> Dictionary",
+          "description": {
+            "zh": "通过返回的 me.damage 改变所受伤害。",
+            "en": "Set me.damage to adjust incoming damage."
+          }
+        },
+        {
+          "name": "on_death",
+          "parameters": [
+            {
+              "name": "me",
+              "type": "Dictionary"
+            }
+          ],
+          "returns": "Dictionary",
+          "signature": "on_death(me: Dictionary) -> Dictionary",
+          "description": {
+            "zh": "怪物死亡。",
+            "en": "Monster death."
+          }
+        },
+        {
+          "name": "draw",
+          "parameters": [
+            {
+              "name": "me",
+              "type": "Dictionary"
+            }
+          ],
+          "returns": "PackedFloat32Array",
+          "signature": "draw(me: Dictionary) -> PackedFloat32Array",
+          "description": {
+            "zh": "各客户端绘制怪物特效。",
+            "en": "Draw monster effects on each client."
+          }
+        }
+      ],
+      "kind": "monster",
+      "name": {
+        "zh": "怪物",
+        "en": "Monster"
+      },
+      "manifest_section": "monsters"
+    },
+    {
+      "trait": "GearsmithMove",
+      "file": "mods_sdk/gearsmith_move.sgd",
+      "sha256": "f95e429eaa76bad512587e5960e7db18df391d4ed2f40f06ce867a9bf211f526",
+      "description": {
+        "zh": "武器线钩子可以定义平击、长按、第三击、技能与绘制。未实现的钩子走宿主默认行为。",
+        "en": "What a mod script must have (Mod API 4). Only mod_init is required; the game calls the other hooks of the part it loaded the script for when the script has them (a weapon line: light_profile, finisher_profile, resolve_hit, release, skill, process, draw_world, draw_ground ...; see docs/modding-api.md). Draw hooks return a PackedFloat32Array of draw commands (docs/modding-api.md, Drawing)."
+      },
+      "required": [
+        {
+          "name": "mod_init",
+          "parameters": [
+            {
+              "name": "api",
+              "type": "GearsmithApi"
+            }
+          ],
+          "returns": "void",
+          "signature": "mod_init(api: GearsmithApi) -> void",
+          "description": {
+            "zh": "初始化时收到该脚本唯一的宿主接口。",
+            "en": "Called once with the only object this script may reach."
+          },
+          "group": "general",
+          "allowed_parts": []
+        }
+      ],
+      "optional": [
+        {
+          "name": "light_profile",
+          "parameters": [
+            {
+              "name": "step",
+              "type": "int"
+            },
+            {
+              "name": "interval",
+              "type": "float"
+            }
+          ],
+          "returns": "Dictionary",
+          "signature": "light_profile(step: int, interval: float) -> Dictionary",
+          "description": {
+            "zh": "轻击动作规格，空字典走通用动作。",
+            "en": "Light-strike profile or empty for the generic profile."
+          }
+        },
+        {
+          "name": "finisher_profile",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            },
+            {
+              "name": "style",
+              "type": "String"
+            },
+            {
+              "name": "interval",
+              "type": "float"
+            }
+          ],
+          "returns": "Dictionary",
+          "signature": "finisher_profile(id: String, style: String, interval: float) -> Dictionary",
+          "description": {
+            "zh": "终结击动作规格。",
+            "en": "Finisher strike profile."
+          }
+        },
+        {
+          "name": "resolve_hit",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            },
+            {
+              "name": "strike",
+              "type": "Dictionary"
+            },
+            {
+              "name": "index",
+              "type": "int"
+            }
+          ],
+          "returns": "void",
+          "signature": "resolve_hit(id: String, strike: Dictionary, index: int) -> void",
+          "description": {
+            "zh": "到达自定义攻击命中帧。",
+            "en": "Resolve the custom strike at a hit frame."
+          }
+        },
+        {
+          "name": "release",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            },
+            {
+              "name": "power",
+              "type": "float"
+            }
+          ],
+          "returns": "void",
+          "signature": "release(id: String, power: float) -> void",
+          "description": {
+            "zh": "释放蓄力攻击。",
+            "en": "Release a charged attack."
+          }
+        },
+        {
+          "name": "skill",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "signature": "skill(id: String) -> void",
+          "description": {
+            "zh": "施放技能。",
+            "en": "Trigger the skill."
+          }
+        },
+        {
+          "name": "hold_style",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "returns": "String",
+          "signature": "hold_style(id: String) -> String",
+          "description": {
+            "zh": "返回长按方式，默认 charge。",
+            "en": "Hold behavior, defaulting to charge."
+          }
+        },
+        {
+          "name": "channel_start",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "signature": "channel_start(id: String) -> void",
+          "description": {
+            "zh": "引导开始。",
+            "en": "Begin channeling."
+          }
+        },
+        {
+          "name": "channel_tick",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            },
+            {
+              "name": "delta",
+              "type": "float"
+            },
+            {
+              "name": "held",
+              "type": "float"
+            }
+          ],
+          "returns": "void",
+          "signature": "channel_tick(id: String, delta: float, held: float) -> void",
+          "description": {
+            "zh": "引导中更新。",
+            "en": "Update a channel."
+          }
+        },
+        {
+          "name": "channel_end",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            },
+            {
+              "name": "held",
+              "type": "float"
+            }
+          ],
+          "returns": "void",
+          "signature": "channel_end(id: String, held: float) -> void",
+          "description": {
+            "zh": "引导结束。",
+            "en": "End the channel."
+          }
+        },
+        {
+          "name": "custom_defaults",
+          "parameters": [],
+          "returns": "bool",
+          "signature": "custom_defaults() -> bool",
+          "description": {
+            "zh": "是否接管武器线的默认招式。",
+            "en": "Whether the script replaces generic moves."
+          }
+        },
+        {
+          "name": "quiet_hits",
+          "parameters": [],
+          "returns": "bool",
+          "signature": "quiet_hits() -> bool",
+          "description": {
+            "zh": "是否抑制通用命中音效。",
+            "en": "Whether to suppress generic hit sounds."
+          }
+        },
+        {
+          "name": "can_replay",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "signature": "can_replay(id: String) -> bool",
+          "description": {
+            "zh": "活动中能否再施放本招。",
+            "en": "Whether the move can be triggered again."
+          }
+        },
+        {
+          "name": "free_press",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "returns": "bool",
+          "signature": "free_press(id: String) -> bool",
+          "description": {
+            "zh": "是否允许这次技能按键免耗充能。",
+            "en": "Whether this press may skip the normal charge cost."
+          }
+        },
+        {
+          "name": "absorb_hit",
+          "parameters": [
+            {
+              "name": "source",
+              "type": "Vector2"
+            }
+          ],
+          "returns": "bool",
+          "signature": "absorb_hit(source: Vector2) -> bool",
+          "description": {
+            "zh": "是否吸收来自该位置的攻击。",
+            "en": "Whether to absorb an incoming hit from this point."
+          }
+        },
+        {
+          "name": "process",
+          "parameters": [
+            {
+              "name": "delta",
+              "type": "float"
+            }
+          ],
+          "returns": "void",
+          "signature": "process(delta: float) -> void",
+          "description": {
+            "zh": "战斗中逐帧更新。",
+            "en": "Update once per combat frame."
+          }
+        },
+        {
+          "name": "speed_scale",
+          "parameters": [],
+          "returns": "float",
+          "signature": "speed_scale() -> float",
+          "description": {
+            "zh": "返回移动速度倍率。",
+            "en": "Return a movement speed multiplier."
+          }
+        },
+        {
+          "name": "busy",
+          "parameters": [],
+          "returns": "bool",
+          "signature": "busy() -> bool",
+          "description": {
+            "zh": "招式是否仍占用角色。",
+            "en": "Whether the move still holds the hero busy."
+          }
+        },
+        {
+          "name": "height",
+          "parameters": [],
+          "returns": "float",
+          "signature": "height() -> float",
+          "description": {
+            "zh": "返回角色抬高像素。",
+            "en": "Return the hero’s vertical lift in pixels."
+          }
+        },
+        {
+          "name": "clear",
+          "parameters": [],
+          "returns": "void",
+          "signature": "clear() -> void",
+          "description": {
+            "zh": "换房时清理动作状态。",
+            "en": "Clear move state on a room reset."
+          }
+        },
+        {
+          "name": "draw_world",
+          "parameters": [],
+          "returns": "PackedFloat32Array",
+          "signature": "draw_world() -> PackedFloat32Array",
+          "description": {
+            "zh": "绘制角色周围的特效。",
+            "en": "Draw effects around the hero."
+          }
+        },
+        {
+          "name": "draw_ground",
+          "parameters": [],
+          "returns": "PackedFloat32Array",
+          "signature": "draw_ground() -> PackedFloat32Array",
+          "description": {
+            "zh": "绘制地面特效。",
+            "en": "Draw ground effects."
+          }
+        },
+        {
+          "name": "draw_preview",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            },
+            {
+              "name": "rect",
+              "type": "Rect2"
+            },
+            {
+              "name": "t",
+              "type": "float"
+            }
+          ],
+          "returns": "PackedFloat32Array",
+          "signature": "draw_preview(id: String, rect: Rect2, t: float) -> PackedFloat32Array",
+          "description": {
+            "zh": "绘制招式预览。",
+            "en": "Draw the move preview."
+          }
+        },
+        {
+          "name": "dev_range",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "returns": "float",
+          "signature": "dev_range(id: String) -> float",
+          "description": {
+            "zh": "开发者预览的取景距离。",
+            "en": "Framing distance for developer previews."
+          }
+        },
+        {
+          "name": "save_state",
+          "parameters": [],
+          "returns": "Dictionary",
+          "signature": "save_state() -> Dictionary",
+          "description": {
+            "zh": "返回联机绘制所需的完整普通数据快照。",
+            "en": "Return the complete plain-data snapshot used by co-op rendering."
+          }
+        },
+        {
+          "name": "load_state",
+          "parameters": [
+            {
+              "name": "state",
+              "type": "Dictionary"
+            }
+          ],
+          "returns": "void",
+          "signature": "load_state(state: Dictionary) -> void",
+          "description": {
+            "zh": "从快照完整恢复绘制状态，缺项恢复默认值。",
+            "en": "Restore draw state from the complete snapshot, resetting missing values."
+          }
+        }
+      ],
+      "kind": "move",
+      "name": {
+        "zh": "武器线",
+        "en": "Weapon line"
+      },
+      "manifest_section": "weapon_lines"
+    },
+    {
+      "trait": "GearsmithSchool",
+      "file": "mods_sdk/gearsmith_school.sgd",
+      "sha256": "5bcd4851c16085061ccca7cc458d28482eb402878cebd2fa1737b3d434372107",
+      "description": {
+        "zh": "流派在觉醒或装备相应符文时接收事件。foe 是敌人编号、位置、生命和首领标记组成的字典。",
+        "en": "What a school (crest) script must have (Mod API 4; a manifest \"schools\" entry). Only mod_init is required. Foes are plain views {id, position, hp, boss}; marks a school leaves on a foe go through api.foe_get / api.foe_set."
+      },
+      "required": [
+        {
+          "name": "mod_init",
+          "parameters": [
+            {
+              "name": "api",
+              "type": "GearsmithApi"
+            }
+          ],
+          "returns": "void",
+          "signature": "mod_init(api: GearsmithApi) -> void",
+          "description": {
+            "zh": "初始化时收到该脚本唯一的宿主接口。",
+            "en": "Called once with the only object this script may reach."
+          },
+          "group": "general",
+          "allowed_parts": []
+        }
+      ],
+      "optional": [
+        {
+          "name": "on_weapon_hit",
+          "parameters": [
+            {
+              "name": "foe",
+              "type": "Dictionary"
+            }
+          ],
+          "returns": "void",
+          "signature": "on_weapon_hit(foe: Dictionary) -> void",
+          "description": {
+            "zh": "武器命中。",
+            "en": "A weapon hit landed."
+          }
+        },
+        {
+          "name": "on_kill",
+          "parameters": [
+            {
+              "name": "foe",
+              "type": "Dictionary"
+            }
+          ],
+          "returns": "void",
+          "signature": "on_kill(foe: Dictionary) -> void",
+          "description": {
+            "zh": "击杀。",
+            "en": "A foe was killed."
+          }
+        },
+        {
+          "name": "on_crit",
+          "parameters": [
+            {
+              "name": "foe",
+              "type": "Dictionary"
+            },
+            {
+              "name": "damage",
+              "type": "float"
+            },
+            {
+              "name": "kind",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "signature": "on_crit(foe: Dictionary, damage: float, kind: String) -> void",
+          "description": {
+            "zh": "暴击。",
+            "en": "A critical hit landed."
+          }
+        },
+        {
+          "name": "on_finisher",
+          "parameters": [
+            {
+              "name": "point",
+              "type": "Vector2"
+            },
+            {
+              "name": "foe",
+              "type": "Dictionary"
+            }
+          ],
+          "returns": "void",
+          "signature": "on_finisher(point: Vector2, foe: Dictionary) -> void",
+          "description": {
+            "zh": "第三击或全力重击，foe 可以为空。",
+            "en": "A finisher or full heavy landed. Foe may be empty."
+          }
+        },
+        {
+          "name": "on_heavy",
+          "parameters": [
+            {
+              "name": "charge",
+              "type": "float"
+            }
+          ],
+          "returns": "void",
+          "signature": "on_heavy(charge: float) -> void",
+          "description": {
+            "zh": "重击。",
+            "en": "A heavy attack."
+          }
+        },
+        {
+          "name": "on_skill",
+          "parameters": [
+            {
+              "name": "id",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "signature": "on_skill(id: String) -> void",
+          "description": {
+            "zh": "技能发动。",
+            "en": "A skill was triggered."
+          }
+        },
+        {
+          "name": "on_hurt",
+          "parameters": [
+            {
+              "name": "source",
+              "type": "Vector2"
+            },
+            {
+              "name": "damage",
+              "type": "float"
+            }
+          ],
+          "returns": "void",
+          "signature": "on_hurt(source: Vector2, damage: float) -> void",
+          "description": {
+            "zh": "主角受伤。",
+            "en": "The hero took damage."
+          }
+        },
+        {
+          "name": "on_stage",
+          "parameters": [],
+          "returns": "void",
+          "signature": "on_stage() -> void",
+          "description": {
+            "zh": "进新地图。",
+            "en": "Enter a new map."
+          }
+        },
+        {
+          "name": "damage_scale",
+          "parameters": [
+            {
+              "name": "foe",
+              "type": "Dictionary"
+            },
+            {
+              "name": "kind",
+              "type": "String"
+            }
+          ],
+          "returns": "float",
+          "signature": "damage_scale(foe: Dictionary, kind: String) -> float",
+          "description": {
+            "zh": "返回伤害倍率，1 表示不变。",
+            "en": "Return the damage multiplier, 1 for no change."
+          }
+        },
+        {
+          "name": "process",
+          "parameters": [
+            {
+              "name": "delta",
+              "type": "float"
+            }
+          ],
+          "returns": "void",
+          "signature": "process(delta: float) -> void",
+          "description": {
+            "zh": "在流派启用时逐帧更新。",
+            "en": "Update while the school is active."
+          }
+        }
+      ],
+      "kind": "school",
+      "name": {
+        "zh": "流派",
+        "en": "School"
+      },
+      "manifest_section": "schools"
+    },
+    {
+      "trait": "GearsmithUpgrade",
+      "file": "mods_sdk/gearsmith_upgrade.sgd",
+      "sha256": "fc6b80d6398e8fa3440d878f0f843bbedb15e1f2ec2b93f43581791503f3b2f4",
+      "description": {
+        "zh": "改造效果只在装备时接收事件。p 带有 id、level、kind 和清单数值。",
+        "en": "What an upgrade effect script must have (Mod API 4; a manifest \"effect_kinds\" entry). Only mod_init is required. One script may serve several effect kinds: `p.kind` says which one is asked. Hooks fire only while an upgrade of the kind is worn. `p` holds its numbers, id, level and kind."
+      },
+      "required": [
+        {
+          "name": "mod_init",
+          "parameters": [
+            {
+              "name": "api",
+              "type": "GearsmithApi"
+            }
+          ],
+          "returns": "void",
+          "signature": "mod_init(api: GearsmithApi) -> void",
+          "description": {
+            "zh": "初始化时收到该脚本唯一的宿主接口。",
+            "en": "Called once with the only object this script may reach."
+          },
+          "group": "general",
+          "allowed_parts": []
+        }
+      ],
+      "optional": [
+        {
+          "name": "on_strike",
+          "parameters": [
+            {
+              "name": "p",
+              "type": "Dictionary"
+            },
+            {
+              "name": "strike",
+              "type": "Dictionary"
+            }
+          ],
+          "returns": "void",
+          "signature": "on_strike(p: Dictionary, strike: Dictionary) -> void",
+          "description": {
+            "zh": "攻击开始。",
+            "en": "A strike started."
+          }
+        },
+        {
+          "name": "after_hit",
+          "parameters": [
+            {
+              "name": "p",
+              "type": "Dictionary"
+            },
+            {
+              "name": "foe",
+              "type": "int"
+            },
+            {
+              "name": "slot",
+              "type": "String"
+            }
+          ],
+          "returns": "void",
+          "signature": "after_hit(p: Dictionary, foe: int, slot: String) -> void",
+          "description": {
+            "zh": "我方命中编号对应的敌人。",
+            "en": "Our hit landed on the foe ID."
+          }
+        },
+        {
+          "name": "on_landing",
+          "parameters": [
+            {
+              "name": "p",
+              "type": "Dictionary"
+            },
+            {
+              "name": "point",
+              "type": "Vector2"
+            }
+          ],
+          "returns": "void",
+          "signature": "on_landing(p: Dictionary, point: Vector2) -> void",
+          "description": {
+            "zh": "第三击的落点。",
+            "en": "The third strike landed at this point."
+          }
+        },
+        {
+          "name": "on_hold",
+          "parameters": [
+            {
+              "name": "p",
+              "type": "Dictionary"
+            },
+            {
+              "name": "power",
+              "type": "float"
+            }
+          ],
+          "returns": "void",
+          "signature": "on_hold(p: Dictionary, power: float) -> void",
+          "description": {
+            "zh": "蓄力攻击发动，power 为 0 到 1。",
+            "en": "A charged attack fired with power from 0 to 1."
+          }
+        },
+        {
+          "name": "on_skill",
+          "parameters": [
+            {
+              "name": "p",
+              "type": "Dictionary"
+            }
+          ],
+          "returns": "void",
+          "signature": "on_skill(p: Dictionary) -> void",
+          "description": {
+            "zh": "技能发动。",
+            "en": "The skill fired."
+          }
+        },
+        {
+          "name": "draw_look",
+          "parameters": [
+            {
+              "name": "look",
+              "type": "Dictionary"
+            },
+            {
+              "name": "t",
+              "type": "float"
+            }
+          ],
+          "returns": "PackedFloat32Array",
+          "signature": "draw_look(look: Dictionary, t: float) -> PackedFloat32Array",
+          "description": {
+            "zh": "绘制 api.look 登记的外观，t 为 0 到 1。",
+            "en": "Draw the look registered by api.look at progress t from 0 to 1."
+          }
+        }
+      ],
+      "kind": "upgrade",
+      "name": {
+        "zh": "改造效果",
+        "en": "Upgrade effect"
+      },
+      "manifest_section": "effect_kinds"
+    }
+  ],
+  "drawing": [
+    {
+      "opcode": 0,
+      "name": "PX",
+      "layout": "x y size r g b a",
+      "description": {
+        "zh": "像素块",
+        "en": "Snapped pixel cell"
+      }
+    },
+    {
+      "opcode": 1,
+      "name": "RECT",
+      "layout": "x y w h r g b a",
+      "description": {
+        "zh": "实心矩形",
+        "en": "Filled rectangle"
+      }
+    },
+    {
+      "opcode": 2,
+      "name": "POLY",
+      "layout": "n x1 y1 ... xn yn r g b a",
+      "description": {
+        "zh": "3 到 64 个顶点的实心多边形",
+        "en": "Filled polygon with 3 to 64 vertices"
+      }
+    },
+    {
+      "opcode": 3,
+      "name": "LINE",
+      "layout": "ax ay bx by width r g b a",
+      "description": {
+        "zh": "直线",
+        "en": "Line"
+      }
+    },
+    {
+      "opcode": 4,
+      "name": "GHOST",
+      "layout": "x y turn sx sy ox oy r g b a",
+      "description": {
+        "zh": "着色主角残影",
+        "en": "Tinted hero afterimage"
+      }
+    },
+    {
+      "opcode": 5,
+      "name": "SEG",
+      "layout": "ax ay bx by size r g b a",
+      "description": {
+        "zh": "由像素块铺出的线段",
+        "en": "Line of pixel cells"
+      }
+    },
+    {
+      "opcode": 6,
+      "name": "RING",
+      "layout": "x y radius squash turn double alpha baseRGBA runRGBA inkRGBA innerRGBA",
+      "description": {
+        "zh": "有描边和亮段的地面圆环",
+        "en": "Floor ring with an outline and bright segment"
+      }
+    },
+    {
+      "opcode": 7,
+      "name": "ARC",
+      "layout": "x y radius squash from to points width r g b a",
+      "description": {
+        "zh": "地面椭圆弧",
+        "en": "Elliptical ground arc"
+      }
+    },
+    {
+      "opcode": 8,
+      "name": "MASK",
+      "layout": "x y w h",
+      "description": {
+        "zh": "排除框内的 PX、SEG、RING 像素，w 不大于 0 时清除",
+        "en": "Skip PX, SEG and RING cells inside this rectangle. Clear it with w <= 0"
+      }
+    }
+  ],
+  "performance": [
+    {
+      "zh": "颜色和热路径中的表格值用命名常量。",
+      "en": "Use named constants for colors and hot-path lookup values."
+    },
+    {
+      "zh": "每帧循环里少用常量数组下标、临时数组字面量和打包数组逐项写入。",
+      "en": "Avoid indexed reads from constant arrays, temporary array literals and individual packed-array writes in per-frame loops."
+    },
+    {
+      "zh": "每个绘图钩子合并成一次 PackedFloat32Array 返回。用 SEG、RING 和 ARC 把像素布置交给宿主。",
+      "en": "Return one PackedFloat32Array batch per draw hook. Use SEG, RING and ARC to let the host place pixels."
+    },
+    {
+      "zh": "用最重一帧验证预算，尤其要让持续特效同时出现。",
+      "en": "Measure the busiest frame with overlapping effects to check the instruction budget."
+    }
+  ],
+  "markdown_sha256": {
+    "docs/modding-api.md": "07deca1c2e91e4550efb7c1bfc742b03cdd14e722ff88b7031ac1c8f7309b5fe",
+    "docs/modding-api.en.md": "e4f3d231e395b21a90494ec4d88d5e0abe010eb854daa43b75e5462094f9f467"
+  }
+}

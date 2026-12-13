@@ -1,0 +1,777 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gearsmith.game/schemas/mod-api-2.json",
+  "title": "GEARSMITH Mod Manifest",
+  "description": "Declarative GEARSMITH Mod API 1 and 2 manifest.",
+  "type": "object",
+  "additionalProperties": false,
+  "dependentRequired": {
+    "name_zh": ["name_en"],
+    "name_en": ["name_zh"],
+    "description_zh": ["description_en"],
+    "description_en": ["description_zh"]
+  },
+  "required": ["api_version", "id", "name", "version", "content"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "api_version": {"type": "integer", "enum": [1, 2]},
+    "id": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_.-]{2,63}$"},
+    "name": {"type": "string", "minLength": 1},
+    "name_zh": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^\\r\\n]+$"},
+    "name_en": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^\\r\\n]+$"},
+    "name_ja": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^\\r\\n]+$"},
+    "name_zh_TW": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^\\r\\n]+$"},
+    "name_ko": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^\\r\\n]+$"},
+    "name_ru": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^\\r\\n]+$"},
+    "name_de": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^\\r\\n]+$"},
+    "name_fr": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^\\r\\n]+$"},
+    "name_es": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^\\r\\n]+$"},
+    "name_pt_BR": {"type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^\\r\\n]+$"},
+    "version": {"$ref": "#/$defs/version"},
+    "author": {"type": "string"},
+    "logo": {"type": "string", "pattern": "^assets/(?!covers/)[a-z0-9_/.-]+\\.png$"},
+    "cover": {"type": "string", "pattern": "^assets/covers/[a-z0-9_/.-]+\\.png$"},
+    "description": {"type": "string"},
+    "description_zh": {"type": "string", "minLength": 1, "maxLength": 8000},
+    "description_en": {"type": "string", "minLength": 1, "maxLength": 8000},
+    "description_ja": {"type": "string", "minLength": 1, "maxLength": 8000},
+    "description_zh_TW": {"type": "string", "minLength": 1, "maxLength": 8000},
+    "description_ko": {"type": "string", "minLength": 1, "maxLength": 8000},
+    "description_ru": {"type": "string", "minLength": 1, "maxLength": 8000},
+    "description_de": {"type": "string", "minLength": 1, "maxLength": 8000},
+    "description_fr": {"type": "string", "minLength": 1, "maxLength": 8000},
+    "description_es": {"type": "string", "minLength": 1, "maxLength": 8000},
+    "description_pt_BR": {"type": "string", "minLength": 1, "maxLength": 8000},
+    "dependencies": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/dependency"},
+      "maxItems": 64
+    },
+    "content": {"$ref": "#/$defs/content"}
+  },
+  "$defs": {
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "packageId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_.-]{2,63}$"
+    },
+    "localId": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9_-]{1,47}$"
+    },
+    "reference": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "iconPath": {
+      "type": "string",
+      "maxLength": 160,
+      "pattern": "^assets(?:/[a-z0-9][a-z0-9_-]{0,47}){0,4}/[a-z0-9][a-z0-9_-]{0,47}\\.png$"
+    },
+    "audioPath": {
+      "type": "string",
+      "maxLength": 160,
+      "pattern": "^assets(?:/[a-z0-9][a-z0-9_-]{0,47}){0,4}/[a-z0-9][a-z0-9_-]{0,47}\\.wav$"
+    },
+    "dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": {"$ref": "#/$defs/packageId"},
+        "min_version": {"$ref": "#/$defs/version"}
+      }
+    },
+    "startingRune": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key"],
+      "properties": {
+        "key": {"$ref": "#/$defs/reference"},
+        "level": {"type": "integer", "minimum": 1, "maximum": 3}
+      }
+    },
+    "localized": {
+      "type": "object",
+      "required": ["name_zh", "name_en", "description_zh", "description_en"],
+      "properties": {
+        "name_zh": {"type": "string", "minLength": 1},
+        "name_en": {"type": "string", "minLength": 1},
+        "name_ja": {"type": "string", "minLength": 1},
+        "name_zh_TW": {"type": "string", "minLength": 1},
+        "name_ko": {"type": "string", "minLength": 1},
+        "name_ru": {"type": "string", "minLength": 1},
+        "name_de": {"type": "string", "minLength": 1},
+        "name_fr": {"type": "string", "minLength": 1},
+        "name_es": {"type": "string", "minLength": 1},
+        "name_pt_BR": {"type": "string", "minLength": 1},
+        "description_zh": {"type": "string", "minLength": 1},
+        "description_en": {"type": "string", "minLength": 1},
+        "description_ja": {"type": "string", "minLength": 1},
+        "description_zh_TW": {"type": "string", "minLength": 1},
+        "description_ko": {"type": "string", "minLength": 1},
+        "description_ru": {"type": "string", "minLength": 1},
+        "description_de": {"type": "string", "minLength": 1},
+        "description_fr": {"type": "string", "minLength": 1},
+        "description_es": {"type": "string", "minLength": 1},
+        "description_pt_BR": {"type": "string", "minLength": 1}
+      }
+    },
+    "challenge": {
+      "type": "object",
+      "additionalProperties": false,
+      "dependentRequired": {"maps": ["starting_weapon"]},
+      "required": ["id", "seed"],
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 64},
+        "name": {"type": "string"},
+        "name_zh": {"type": "string"},
+        "name_en": {"type": "string"},
+        "name_ja": {"type": "string"},
+        "name_zh_TW": {"type": "string"},
+        "name_ko": {"type": "string"},
+        "name_ru": {"type": "string"},
+        "name_de": {"type": "string"},
+        "name_fr": {"type": "string"},
+        "name_es": {"type": "string"},
+        "name_pt_BR": {"type": "string"},
+        "description": {"type": "string"},
+        "description_zh": {"type": "string"},
+        "description_en": {"type": "string"},
+        "description_ja": {"type": "string"},
+        "description_zh_TW": {"type": "string"},
+        "description_ko": {"type": "string"},
+        "description_ru": {"type": "string"},
+        "description_de": {"type": "string"},
+        "description_fr": {"type": "string"},
+        "description_es": {"type": "string"},
+        "description_pt_BR": {"type": "string"},
+        "seed": {"type": "integer", "minimum": 1},
+        "difficulty": {"type": "integer", "minimum": 0, "maximum": 4},
+        "starting_weapon": {"type": "string"},
+        "maps": {"type": "array", "minItems": 1, "maxItems": 6, "items": {"type": "string", "pattern": "^@[a-z0-9][a-z0-9_-]{1,47}$"}},
+        "starting_gear": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "head": {"$ref": "#/$defs/reference"},
+            "body": {"$ref": "#/$defs/reference"},
+            "boots": {"$ref": "#/$defs/reference"}
+          }
+        },
+        "starting_sockets": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "weapon": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/startingRune"}},
+            "head": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/startingRune"}},
+            "body": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/startingRune"}},
+            "boots": {"type": "array", "maxItems": 3, "items": {"$ref": "#/$defs/startingRune"}}
+          }
+        },
+        "starting_gold": {"type": "integer", "minimum": 0, "maximum": 9999},
+        "starting_runes": {
+          "type": "array",
+          "maxItems": 8,
+          "items": {"$ref": "#/$defs/startingRune"}
+        }
+      }
+    },
+    "item": {
+      "allOf": [
+        {"$ref": "#/$defs/localized"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "base", "name_zh", "name_en", "description_zh", "description_en"],
+          "properties": {
+            "id": {"$ref": "#/$defs/localId"},
+            "base": {"$ref": "#/$defs/reference"},
+            "name_zh": {"type": "string", "minLength": 1},
+            "name_en": {"type": "string", "minLength": 1},
+            "name_ja": {"type": "string", "minLength": 1},
+            "name_zh_TW": {"type": "string", "minLength": 1},
+            "name_ko": {"type": "string", "minLength": 1},
+            "name_ru": {"type": "string", "minLength": 1},
+            "name_de": {"type": "string", "minLength": 1},
+            "name_fr": {"type": "string", "minLength": 1},
+            "name_es": {"type": "string", "minLength": 1},
+            "name_pt_BR": {"type": "string", "minLength": 1},
+            "description_zh": {"type": "string", "minLength": 1},
+            "description_en": {"type": "string", "minLength": 1},
+            "description_ja": {"type": "string", "minLength": 1},
+            "description_zh_TW": {"type": "string", "minLength": 1},
+            "description_ko": {"type": "string", "minLength": 1},
+            "description_ru": {"type": "string", "minLength": 1},
+            "description_de": {"type": "string", "minLength": 1},
+            "description_fr": {"type": "string", "minLength": 1},
+            "description_es": {"type": "string", "minLength": 1},
+            "description_pt_BR": {"type": "string", "minLength": 1},
+            "icon": {"$ref": "#/$defs/iconPath"},
+            "sound_profile": {"type": "string", "enum": ["steel", "arcane", "ember", "bone", "void"]},
+            "attack_sound": {"$ref": "#/$defs/audioPath"},
+            "hit_sound": {"$ref": "#/$defs/audioPath"},
+            "drop_weight": {"type": "number", "minimum": 0, "maximum": 100},
+            "stat_scale": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "damage": {"$ref": "#/$defs/statScale"},
+                "attack_speed": {"$ref": "#/$defs/statScale"},
+                "reach": {"$ref": "#/$defs/statScale"},
+                "projectile_speed": {"$ref": "#/$defs/statScale"},
+                "life": {"$ref": "#/$defs/statScale"},
+                "move_speed": {"$ref": "#/$defs/statScale"},
+                "crit_chance": {"$ref": "#/$defs/statScale"},
+                "crit_damage": {"$ref": "#/$defs/statScale"},
+                "damage_taken": {"$ref": "#/$defs/statScale"},
+                "dash_cooldown": {"$ref": "#/$defs/statScale"},
+                "pierce": {"$ref": "#/$defs/statScale"},
+                "gold_find": {"$ref": "#/$defs/statScale"}
+              }
+            }
+          }
+        }
+      ]
+    },
+    "statScale": {"type": "number", "minimum": 0.25, "maximum": 4},
+    "affix": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "behavior", "tier", "text_zh", "text_en", "min", "max", "step", "slots"],
+      "properties": {
+        "id": {"$ref": "#/$defs/localId"},
+        "behavior": {
+          "type": "string",
+          "enum": ["damage_pct", "attack_speed_pct", "crit_chance", "crit_damage", "life", "move_speed", "damage_taken_pct", "element_level", "action_cooldown", "multiplier_double", "action_twice"]
+        },
+        "tier": {"type": "string", "enum": ["basic", "gem"]},
+        "text_zh": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[^\\r\\n]+$"},
+        "text_en": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[^\\r\\n]+$"},
+        "text_ja": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[^\\r\\n]+$"},
+        "text_zh_TW": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[^\\r\\n]+$"},
+        "text_ko": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[^\\r\\n]+$"},
+        "text_ru": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[^\\r\\n]+$"},
+        "text_de": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[^\\r\\n]+$"},
+        "text_fr": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[^\\r\\n]+$"},
+        "text_es": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[^\\r\\n]+$"},
+        "text_pt_BR": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[^\\r\\n]+$"},
+        "min": {"type": "number", "minimum": -15, "maximum": 100},
+        "max": {"type": "number", "minimum": -15, "maximum": 100},
+        "step": {"type": "number", "exclusiveMinimum": 0, "maximum": 100},
+        "slots": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "uniqueItems": true,
+          "items": {"type": "string", "enum": ["weapon", "head", "body", "boots"]}
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"behavior": {"enum": ["damage_pct", "attack_speed_pct", "crit_chance", "crit_damage", "life", "move_speed", "damage_taken_pct"]}}, "required": ["behavior"]},
+          "then": {"properties": {"tier": {"const": "basic"}}},
+          "else": {"properties": {"tier": {"const": "gem"}}}
+        },
+        {
+          "if": {"properties": {"behavior": {"enum": ["multiplier_double", "action_twice"]}}, "required": ["behavior"]},
+          "then": {"properties": {"min": {"const": 1}, "max": {"const": 1}, "step": {"const": 1}}},
+          "else": {"properties": {"text_zh": {"pattern": "\\{value\\}"}, "text_en": {"pattern": "\\{value\\}"}}}
+        },
+        {
+          "if": {"properties": {"behavior": {"const": "damage_pct"}}, "required": ["behavior"]},
+          "then": {"properties": {"min": {"minimum": 1, "maximum": 40}, "max": {"minimum": 1, "maximum": 40}}}
+        },
+        {
+          "if": {"properties": {"behavior": {"const": "attack_speed_pct"}}, "required": ["behavior"]},
+          "then": {"properties": {"min": {"minimum": 1, "maximum": 30}, "max": {"minimum": 1, "maximum": 30}}}
+        },
+        {
+          "if": {"properties": {"behavior": {"const": "crit_chance"}}, "required": ["behavior"]},
+          "then": {"properties": {"min": {"minimum": 1, "maximum": 25}, "max": {"minimum": 1, "maximum": 25}}}
+        },
+        {
+          "if": {"properties": {"behavior": {"const": "crit_damage"}}, "required": ["behavior"]},
+          "then": {"properties": {"min": {"minimum": 5, "maximum": 100}, "max": {"minimum": 5, "maximum": 100}}}
+        },
+        {
+          "if": {"properties": {"behavior": {"const": "life"}}, "required": ["behavior"]},
+          "then": {"properties": {"min": {"minimum": 5, "maximum": 100}, "max": {"minimum": 5, "maximum": 100}}}
+        },
+        {
+          "if": {"properties": {"behavior": {"const": "move_speed"}}, "required": ["behavior"]},
+          "then": {"properties": {"min": {"minimum": 1, "maximum": 25}, "max": {"minimum": 1, "maximum": 25}}}
+        },
+        {
+          "if": {"properties": {"behavior": {"const": "damage_taken_pct"}}, "required": ["behavior"]},
+          "then": {"properties": {"min": {"minimum": -15, "maximum": -1}, "max": {"minimum": -15, "maximum": -1}}}
+        },
+        {
+          "if": {"properties": {"behavior": {"const": "element_level"}}, "required": ["behavior"]},
+          "then": {"properties": {"min": {"minimum": 1, "maximum": 2}, "max": {"minimum": 1, "maximum": 2}}}
+        },
+        {
+          "if": {"properties": {"behavior": {"const": "action_cooldown"}}, "required": ["behavior"]},
+          "then": {"properties": {"min": {"minimum": 5, "maximum": 50}, "max": {"minimum": 5, "maximum": 50}}}
+        }
+      ]
+    },
+    "programCondition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["input", "operator", "value"],
+          "properties": {
+            "input": {"type": "string", "enum": ["rune_level", "rune_value", "run_difficulty", "run_biome", "run_stage", "hero_health_fraction", "hero_shield_fraction", "target_is_boss", "target_is_elite", "hit_is_critical"]},
+            "operator": {"type": "string", "enum": ["eq", "ne", "lt", "lte", "gt", "gte"]},
+            "value": {"type": "number", "minimum": -10000, "maximum": 10000}
+          },
+          "allOf": [
+            {
+              "if": {"properties": {"input": {"enum": ["hero_health_fraction", "hero_shield_fraction"]}}, "required": ["input"]},
+              "then": {"properties": {"value": {"minimum": 0, "maximum": 1}}}
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["chance", "tag"],
+          "properties": {
+            "chance": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+            "tag": {"type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$"}
+          }
+        }
+      ]
+    },
+    "programCommand": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "weapon_scale"],
+          "properties": {
+            "op": {"const": "damage"},
+            "weapon_scale": {"type": "number", "minimum": 0.05, "maximum": 1},
+            "knockback": {"type": "number", "minimum": 0, "maximum": 300}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "element", "level"],
+          "properties": {
+            "op": {"const": "apply_element"},
+            "element": {"type": "string", "enum": ["fire", "poison", "frost", "thunder", "bleed", "soul", "water", "void"]},
+            "level": {
+              "oneOf": [
+                {"type": "integer", "minimum": 1, "maximum": 3},
+                {"const": "rune_level"}
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "max_health_share"],
+          "properties": {
+            "op": {"const": "heal_self"},
+            "max_health_share": {"type": "number", "minimum": 0.001, "maximum": 0.05}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "max_health_share"],
+          "properties": {
+            "op": {"const": "gain_shield"},
+            "max_health_share": {"type": "number", "minimum": 0.001, "maximum": 0.05}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "amount"],
+          "properties": {
+            "op": {"const": "gain_gold"},
+            "amount": {"type": "integer", "minimum": 1, "maximum": 25}
+          }
+        }
+      ]
+    },
+    "runeProgram": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["event", "commands"],
+      "properties": {
+        "event": {"type": "string", "enum": ["weapon_hit", "weapon_finisher", "enemy_kill", "hero_hurt", "hero_ward_broken", "hero_dash", "hero_stage_start", "hero_room_clear"]},
+        "conditions": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {"$ref": "#/$defs/programCondition"}
+        },
+        "commands": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {"$ref": "#/$defs/programCommand"}
+        }
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"event": {"enum": ["enemy_kill", "hero_room_clear"]}}, "required": ["event"]},
+          "then": {
+            "properties": {
+              "commands": {
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["op", "max_health_share"],
+                      "properties": {
+                        "op": {"const": "heal_self"},
+                        "max_health_share": {"type": "number", "minimum": 0.001, "maximum": 0.05}
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["op", "amount"],
+                      "properties": {
+                        "op": {"const": "gain_gold"},
+                        "amount": {"type": "integer", "minimum": 1, "maximum": 25}
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["op", "max_health_share"],
+                      "properties": {
+                        "op": {"const": "gain_shield"},
+                        "max_health_share": {"type": "number", "minimum": 0.001, "maximum": 0.05}
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "commands": {
+                "items": {
+                  "not": {
+                    "type": "object",
+                    "required": ["op"],
+                    "properties": {"op": {"const": "gain_gold"}}
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties": {"event": {"const": "weapon_finisher"}}, "required": ["event"]},
+          "then": {
+            "properties": {
+              "conditions": {
+                "items": {
+                  "allOf": [
+                    {"$ref": "#/$defs/programCondition"},
+                    {
+                      "not": {
+                        "type": "object",
+                        "required": ["input"],
+                        "properties": {"input": {"const": "hit_is_critical"}}
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties": {"event": {"enum": ["hero_hurt", "hero_ward_broken", "hero_dash", "hero_stage_start"]}}, "required": ["event"]},
+          "then": {
+            "properties": {
+              "conditions": {
+                "items": {
+                  "allOf": [
+                    {"$ref": "#/$defs/programCondition"},
+                    {
+                      "not": {
+                        "type": "object",
+                        "required": ["input"],
+                        "properties": {"input": {"enum": ["target_is_boss", "target_is_elite", "hit_is_critical"]}}
+                      }
+                    }
+                  ]
+                }
+              },
+              "commands": {
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["op", "max_health_share"],
+                      "properties": {
+                        "op": {"const": "heal_self"},
+                        "max_health_share": {"type": "number", "minimum": 0.001, "maximum": 0.05}
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["op", "max_health_share"],
+                      "properties": {
+                        "op": {"const": "gain_shield"},
+                        "max_health_share": {"type": "number", "minimum": 0.001, "maximum": 0.05}
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {"properties": {"event": {"const": "hero_room_clear"}}, "required": ["event"]},
+          "then": {
+            "properties": {
+              "conditions": {
+                "items": {
+                  "allOf": [
+                    {"$ref": "#/$defs/programCondition"},
+                    {
+                      "not": {
+                        "type": "object",
+                        "required": ["input"],
+                        "properties": {"input": {"enum": ["target_is_boss", "target_is_elite", "hit_is_critical"]}}
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "rune": {
+      "allOf": [
+        {"$ref": "#/$defs/localized"},
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "base", "name_zh", "name_en", "description_zh", "description_en"],
+          "properties": {
+            "id": {"$ref": "#/$defs/localId"},
+            "base": {"$ref": "#/$defs/reference"},
+            "name_zh": {"type": "string", "minLength": 1},
+            "name_en": {"type": "string", "minLength": 1},
+            "name_ja": {"type": "string", "minLength": 1},
+            "name_zh_TW": {"type": "string", "minLength": 1},
+            "name_ko": {"type": "string", "minLength": 1},
+            "name_ru": {"type": "string", "minLength": 1},
+            "name_de": {"type": "string", "minLength": 1},
+            "name_fr": {"type": "string", "minLength": 1},
+            "name_es": {"type": "string", "minLength": 1},
+            "name_pt_BR": {"type": "string", "minLength": 1},
+            "description_zh": {"type": "string", "minLength": 1},
+            "description_en": {"type": "string", "minLength": 1},
+            "description_ja": {"type": "string", "minLength": 1},
+            "description_zh_TW": {"type": "string", "minLength": 1},
+            "description_ko": {"type": "string", "minLength": 1},
+            "description_ru": {"type": "string", "minLength": 1},
+            "description_de": {"type": "string", "minLength": 1},
+            "description_fr": {"type": "string", "minLength": 1},
+            "description_es": {"type": "string", "minLength": 1},
+            "description_pt_BR": {"type": "string", "minLength": 1},
+            "icon": {"$ref": "#/$defs/iconPath"},
+            "drop_weight": {"type": "number", "minimum": 0, "maximum": 100},
+            "values": {
+              "type": "array",
+              "minItems": 3,
+              "maxItems": 3,
+              "items": {"type": "number", "exclusiveMinimum": 0, "maximum": 10000}
+            },
+            "programs": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {"$ref": "#/$defs/runeProgram"}
+            }
+          }
+        }
+      ]
+    },
+    "dropEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "ref"],
+      "properties": {
+        "kind": {"type": "string", "enum": ["item", "rune"]},
+        "ref": {"$ref": "#/$defs/reference"},
+        "weight": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000}
+      }
+    },
+    "dropTable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "entries"],
+      "properties": {
+        "id": {"$ref": "#/$defs/localId"},
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {"$ref": "#/$defs/dropEntry"}
+        }
+      }
+    },
+    "mapComponent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "at"],
+      "properties": {
+        "kind": {"enum": ["wood_crate", "brick", "oil_barrel", "water_barrel"]},
+        "at": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 0, "maximum": 63}},
+        "sprite": {"type": "string", "pattern": "^assets/sprites/[a-z0-9_/-]+\\.png$"}
+      },
+      "if": {"properties": {"kind": {"const": "wood_crate"}}},
+      "else": {"not": {"required": ["sprite"]}}
+    },
+    "room": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "biome", "rows"],
+      "properties": {
+        "id": {"$ref": "#/$defs/localId"},
+        "layout": {"type": "string", "enum": ["closed_room", "open_fragment", "challenge_map"], "default": "closed_room"},
+        "biome": {"type": "integer", "minimum": 0, "maximum": 3},
+        "tags": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "enum": ["entry", "fight", "rest", "station", "exit", "boss", "miniboss", "vault"]}
+        },
+        "themes": {"type": "array", "items": {"type": "string"}},
+        "components": {"type": "array", "maxItems": 24, "items": {"$ref": "#/$defs/mapComponent"}},
+        "drop_table": {"$ref": "#/$defs/reference"},
+        "sets": {
+          "type": "object",
+          "propertyNames": {"pattern": "^[1-9]$"},
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {"type": "string", "minLength": 1}
+          }
+        },
+        "rows": {
+          "type": "array",
+          "maxItems": 227,
+          "items": {"type": "string", "minLength": 1}
+        },
+        "floor": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1}
+        }
+      },
+      "allOf": [
+        {
+          "if": {"required": ["layout"], "properties": {"layout": {"const": "open_fragment"}}},
+          "then": {
+            "properties": {
+              "biome": {"enum": [1, 2, 3]},
+              "tags": {
+                "items": {"type": "string", "enum": ["entry", "fight", "rest", "station", "exit", "boss", "miniboss"]}
+              },
+              "sets": {
+                "additionalProperties": {
+                  "items": {"type": "string", "enum": ["camp", "food", "work", "bath", "ritual"]}
+                }
+              },
+              "rows": {
+                "minItems": 3,
+                "maxItems": 17,
+                "items": {"type": "string", "minLength": 3, "maxLength": 17, "pattern": "^[ .1-9ezbBW]+$"}
+              }
+            },
+            "not": {"anyOf": [{"required": ["floor"]}, {"required": ["drop_table"]}]}
+          },
+          "else": {
+            "properties": {
+              "biome": {"const": 0},
+              "rows": {"minItems": 7, "maxItems": 227, "items": {"type": "string", "minLength": 9}},
+              "floor": {"items": {"type": "string", "minLength": 9}}
+            }
+          }
+        },
+        {
+          "if": {"required": ["layout"], "properties": {"layout": {"const": "challenge_map"}}},
+          "then": {
+            "properties": {
+              "rows": {"minItems": 7, "maxItems": 40, "items": {"type": "string", "minLength": 9, "maxLength": 64, "pattern": "^[#.@Xez]+$"}}
+            }
+          },
+          "else": {"required": ["tags"], "not": {"required": ["components"]}}
+        }
+      ]
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "challenges": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/challenge"}},
+        "items": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/item"}},
+        "runes": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/rune"}},
+        "affixes": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/affix"}},
+        "drop_tables": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/dropTable"}},
+        "rooms": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/room"}}
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"api_version": {"const": 1}}, "required": ["api_version"]},
+      "then": {
+        "properties": {
+          "content": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["challenges"],
+            "properties": {
+              "challenges": {"type": "array", "minItems": 1, "maxItems": 64, "items": {"$ref": "#/$defs/challenge"}}
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {"properties": {"api_version": {"const": 2}}, "required": ["api_version"]},
+      "then": {
+        "properties": {
+          "content": {
+            "allOf": [{"$ref": "#/$defs/content"}],
+            "anyOf": [
+              {"required": ["challenges"], "properties": {"challenges": {"minItems": 1}}},
+              {"required": ["items"], "properties": {"items": {"minItems": 1}}},
+              {"required": ["runes"], "properties": {"runes": {"minItems": 1}}},
+              {"required": ["affixes"], "properties": {"affixes": {"minItems": 1}}},
+              {"required": ["drop_tables"], "properties": {"drop_tables": {"minItems": 1}}},
+              {"required": ["rooms"], "properties": {"rooms": {"minItems": 1}}}
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

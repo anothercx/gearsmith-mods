@@ -1,0 +1,422 @@
+uses GearsmithUpgrade
+## 金箍棒's three 招式改造 lines, sandboxed (Mod API 4; the GDScript original
+## is ruyi_upgrades.gd in git history before 2026-11-19). The manifest names
+## this script for three effect kinds; `p.kind` says which one is asked.
+## The whip and katana standard (docs/discussions/2026-11-16-move-upgrades.md):
+## the staff's own material, gold hoops and black iron in thin 2 to 4 px
+## lines over an ink shadow, one nameable shape per level, half a beat after
+## the move's own blow.
+##   ruyi_ring  (third strike) where it lands a thin gold hoop springs open
+##              (1); a second, bigger one pulls what is inside in (2); small
+##              hoops light up round it and a small staff drops on the
+##              toughest foe (3).
+##   ruyi_rift  (hold) a row of gold cracks either side of the line, bursting
+##              half a beat later (1); they branch into a fishbone (2); a
+##              small staff stands up at the line's head and slams (3).
+##   ruyi_hair  (skill) after it, a tuft of hair drifts out and stings what
+##              it touches (1); the hairs make a small clone that strikes
+##              the nearest foe (2); two small clones, bursting into a ring
+##              of hair as they go (3).
+## Each uses only what every move in its slot has: where a third strike
+## lands, the hold's power and line (the line's own `hold_line` when it has
+## one, else the aim), when the skill went off. Hits go by the body, as the
+## upgrade (api.upgrade_*). Delayed blows are api.later calls of the
+## functions below; the script keeps no state of its own.
+
+## Colours as named constants (indexing a constant array is a host call in
+## the sandbox; docs/modding-api.md, 写得快).
+const GOLD_0 := Color("fff6d6")
+const GOLD_1 := Color("ffd45a")
+const GOLD_2 := Color("d8962a")
+const IRON_1 := Color("34303c")
+const INK := Color("0a0d17")
+## The big clones' tint (ruyi_moves CLONE_TINT).
+const CLONE_TINT := Color(3.4, 2.5, .9, .72)
+const SQUASH := .62
+## Half a beat after the move's own blow.
+const LATE := .1
+
+var api: GearsmithApi
+var _out := PackedFloat32Array()
+
+func mod_init(granted: GearsmithApi) -> void:
+	api = granted
+
+static func f(p: Dictionary, key: String, fallback := 0.0) -> float:
+	return float(p[key]) if p.has(key) else fallback
+
+static func _is(p: Dictionary, suffix: String) -> bool:
+	return str(p.get("kind", "")).ends_with(suffix)
+
+static func _spring(t: float) -> float:
+	return 1.0 - .65 * exp(-7.0 * t) * cos(16.0 * t)
+
+func _aim() -> Vector2:
+	var dir := api.attack_direction()
+	return dir if dir != Vector2.ZERO else api.facing()
+
+func _ask(name: String, fallback: Variant) -> Variant:
+	var answer := api.line_ask(name)
+	if answer.has("value") and typeof(answer.value) == typeof(fallback):
+		return answer.value
+	return fallback
+
+# ================================================================ ruyi_ring: the third strike
+
+func on_landing(p: Dictionary, point: Vector2) -> void:
+	if not _is(p, "ruyi_ring"):
+		return
+	var radius := f(p, "radius", 52.0)
+	api.look("hoop", .5, {"at": point, "radius": radius}, LATE)
+	api.later(LATE + .1, "_ring_blow", [p, point, radius, 90.0, -20.0, 1.2])
+	if int(f(p, "rings", 1)) >= 2:
+		var outer := f(p, "outer", 80.0)
+		var gap := f(p, "gap", .14)
+		api.look("hoop", .55, {"at": point, "radius": outer, "hoops": int(f(p, "hoops", 0))}, LATE + gap)
+		# The second hoop pulls what is inside it in a step.
+		api.later(LATE + gap + .1, "_ring_blow", [p, point, outer, -f(p, "pull", 140.0), -21.0, 1.05])
+	if f(p, "drop") > 0.0:
+		api.later(LATE + f(p, "gap", .14) + .16, "_drop", [p, point])
+
+func _ring_blow(p: Dictionary, point: Vector2, radius: float, push: float, db: float, pitch: float) -> void:
+	api.upgrade_ring_hit(str(p.id), point, radius, f(p, "damage", .5), push)
+	if push > 0.0:
+		api.shake(1.4)
+	api.sound("ring", db, pitch)
+
+## Level 3: a small staff drops onto the toughest foe inside the outer hoop.
+func _drop(p: Dictionary, point: Vector2) -> void:
+	var best := {}
+	for foe in api.foes_in_circle(point, f(p, "outer", 80.0)):
+		if best.is_empty() or float(foe.hp) > float(best.hp):
+			best = foe
+	if best.is_empty():
+		return
+	var at: Vector2 = best.position
+	api.look("drop", .42, {"at": at, "fall": .12}, 0.0)
+	api.later(.12, "_drop_blow", [p, int(best.id), at])
+
+func _drop_blow(p: Dictionary, id: int, at: Vector2) -> void:
+	if api.foe(id).is_empty():
+		return
+	api.upgrade_hit(str(p.id), id, f(p, "drop", 1.2), Vector2.ZERO)
+	api.look("hoop", .3, {"at": at, "radius": 16.0}, 0.0)
+	api.hit_stop(.03)
+	api.shake(2.0)
+	api.sound("slam", -19, 1.35)
+
+# ================================================================ ruyi_rift: the hold
+
+func on_hold(p: Dictionary, power: float) -> void:
+	if not _is(p, "ruyi_rift"):
+		return
+	var line: Dictionary = _ask("hold_line", {})
+	if line.is_empty():
+		# Any other hold: its line is the aim, as long as the charge.
+		line = {"from": api.hero_position(), "dir": _aim(), "length": lerpf(120.0, 300.0, clampf(power, 0.0, 1.0)), "delay": 0.0}
+	var from: Vector2 = line.from
+	var dir: Vector2 = line.dir
+	var length := float(line.length)
+	var delay := float(line.delay) + LATE
+	var fish := f(p, "fish") > 0.0
+	var half := f(p, "half", 22.0)
+	api.look("rift", .7, {"from": from, "dir": dir, "length": length, "fish": fish, "burst": .14, "half": half}, delay)
+	api.later(delay + .14, "_rift_blow", [p, from, dir, length, half])
+	if f(p, "stake") > 0.0:
+		var tip := from + dir * length
+		api.look("stake", .6, {"at": tip, "dir": dir, "rise": .16, "fall": .1}, delay + .22)
+		api.later(delay + .22 + .26, "_stake_blow", [p, tip, dir])
+
+func _rift_blow(p: Dictionary, from: Vector2, dir: Vector2, length: float, half: float) -> void:
+	var caught := api.upgrade_line_hit(str(p.id), from, from + dir * length, half, f(p, "damage", .4), 50.0)
+	api.shake(1.5 + minf(1.5, caught.size() * .3))
+	api.sound("ring", -19, .9)
+
+func _stake_blow(p: Dictionary, tip: Vector2, dir: Vector2) -> void:
+	var reach := f(p, "stake_length", 44.0)
+	var radius := f(p, "stake_radius", 26.0)
+	api.upgrade_line_hit(str(p.id), tip, tip + dir * reach, 10.0, f(p, "stake", 1.0), 120.0)
+	api.upgrade_ring_hit(str(p.id), tip + dir * reach, radius, f(p, "stake", 1.0) * .5, 100.0)
+	api.look("hoop", .3, {"at": tip + dir * reach, "radius": radius}, 0.0)
+	api.shake(2.4)
+	api.hit_stop(.03)
+	api.sound("slam", -18, 1.25)
+
+# ================================================================ ruyi_hair: the skill
+
+func on_skill(p: Dictionary) -> void:
+	if not _is(p, "ruyi_hair"):
+		return
+	api.later(float(_ask("skill_span", .45)), "_after_skill", [p])
+
+func _after_skill(p: Dictionary) -> void:
+	var at := api.hero_position()
+	var minis := int(f(p, "minis", 0))
+	if minis <= 0:
+		# Level 1: a tuft drifting out round the hero, stinging on its way.
+		var radius := f(p, "radius", 54.0)
+		api.look("puff", .6, {"at": at, "radius": radius, "count": int(f(p, "hairs", 7)), "turn": randf() * TAU}, 0.0)
+		api.later(.24, "_puff_blow", [p, at, radius])
+		api.sound("hair", -22, 1.3)
+		return
+	# Their own foes: ones a big clone is not standing on, if there are any.
+	var taken: Array = (_ask("clones", []) as Array).map(func(c): return Vector2(c.at))
+	var reach := f(p, "range", 170.0)
+	var near: Array = api.foes().filter(func(m): return Vector2(m.position).distance_to(at) <= reach)
+	var free: Array = near.filter(func(m): return not taken.any(func(t): return Vector2(m.position).distance_to(t) < 30.0))
+	if not free.is_empty():
+		near = free
+	near.sort_custom(func(a, b): return Vector2(a.position).distance_squared_to(at) < Vector2(b.position).distance_squared_to(at))
+	var aim := _aim()
+	var burst := f(p, "burst") > 0.0
+	for i in range(minis):
+		var target: Dictionary = near[i % near.size()] if not near.is_empty() else {}
+		var turn := 1.0 if i == 0 else -1.0
+		var start := at + aim.rotated(PI * .5 * turn) * 30.0   # clear of his body
+		var to: Vector2 = Vector2(target.position) + Vector2(target.position).direction_to(start) * 14.0 if not target.is_empty() else at + aim.rotated(.5 * turn) * 70.0
+		var wait := i * .08
+		api.look("mini", 1.0, {"from": start, "to": to, "side": -1.0 if to.x < start.x else 1.0, "burst": burst}, wait)
+		api.later(wait + .34, "_mini_blow", [p, start, to, aim])
+		if burst:
+			api.later(wait + .7, "_mini_burst", [p, to])
+	api.sound("hair", -21, 1.2)
+
+func _puff_blow(p: Dictionary, at: Vector2, radius: float) -> void:
+	api.upgrade_ring_hit(str(p.id), at, radius, f(p, "damage", .4), 40.0)
+
+func _mini_blow(p: Dictionary, start: Vector2, to: Vector2, aim: Vector2) -> void:
+	var dir := start.direction_to(to) if start.distance_to(to) > 1.0 else aim
+	for foe in api.foes_in_arc(to, dir, f(p, "reach", 28.0), PI / 2.0):
+		api.upgrade_hit(str(p.id), int(foe.id), f(p, "damage", .9), dir * 90.0)
+	api.sound("poke", -22, 1.45)
+
+func _mini_burst(p: Dictionary, to: Vector2) -> void:
+	var radius := f(p, "burst_radius", 40.0)
+	api.upgrade_ring_hit(str(p.id), to, radius, f(p, "burst", .5), 70.0)
+	api.look("puff", .5, {"at": to, "radius": radius, "count": 9, "turn": randf() * TAU}, 0.0)
+	api.sound("hair", -21, 1.15)
+
+# ================================================================ drawing (command list, SandboxDraw)
+
+func _px(at: Vector2, color: Color, size := 2.0) -> void:
+	_out.append_array([0.0, at.x, at.y, size, color.r, color.g, color.b, color.a])
+
+## A pixel-cell line (SEG), as MoveMods._line.
+func _line(a: Vector2, b: Vector2, color: Color, size := 2.0) -> void:
+	_out.append_array([5.0, a.x, a.y, b.x, b.y, size, color.r, color.g, color.b, color.a])
+
+func draw_look(look: Dictionary, _t: float) -> PackedFloat32Array:
+	_out = PackedFloat32Array()
+	var age := float(look.age)
+	if age < 0.0:
+		return _out
+	match str(look.get("shape", "")):
+		"hoop":
+			_draw_hoop(look, age)
+		"drop":
+			_draw_drop(look, age)
+		"rift":
+			_draw_rift(look, age)
+		"stake":
+			_draw_stake(look, age)
+		"puff":
+			_draw_puff(look, age)
+		"mini":
+			_draw_mini(look, age)
+	return _out
+
+## A golden hoop on the floor: two thin rings 3 px apart (the band of a
+## 金箍) springing open, ink under, not across the hero's body (MASK); little
+## ridges at four points; with `hoops`, that many tiny hoops lit round its
+## rim one after another.
+func _draw_hoop(look: Dictionary, age: float) -> void:
+	var at: Vector2 = look.at
+	var r := float(look.radius) * maxf(.3, _spring(age))
+	var fade := clampf((float(look.life) - age) / .22, 0.0, 1.0)
+	var feet := api.hero_position()
+	_out.append_array([8.0, feet.x - 12.0, feet.y - 40.0, 24.0, 42.0])
+	_out.append_array([6.0, at.x, at.y, r, SQUASH, 0.0, 1.0, fade,
+		GOLD_1.r, GOLD_1.g, GOLD_1.b, 1.0, GOLD_1.r, GOLD_1.g, GOLD_1.b, 1.0, INK.r, INK.g, INK.b, .6, GOLD_2.r, GOLD_2.g, GOLD_2.b, .9])
+	_out.append_array([8.0, 0.0, 0.0, 0.0, 0.0])
+	for q in range(4):
+		var ang := PI * .25 + PI * .5 * q + age * 2.0
+		var dirv := Vector2(cos(ang), sin(ang) * SQUASH)
+		_line(at + dirv * (r - 6.0), at + dirv * (r + 2.0), Color(GOLD_0, fade))
+	var hoops := int(look.get("hoops", 0))
+	for h in range(hoops):
+		var lit := clampf((age - .06 * h) / .1, 0.0, 1.0)
+		if lit <= 0.0:
+			continue
+		var ang := TAU * h / hoops + .3
+		var c := at + Vector2(cos(ang), sin(ang) * SQUASH) * r + Vector2(0, -8)
+		# A small gold hoop (a 金箍): an unbroken ring over ink, popping open.
+		var hr := 6.0 * maxf(.3, _spring(maxf(0.0, age - .06 * h)))
+		var last := c + Vector2(hr, 0)
+		var ink := Color(INK, .6 * fade * lit)
+		for s in range(1, 17):
+			var a := TAU * s / 16.0
+			var q := c + Vector2(cos(a), sin(a) * .7) * hr
+			_line(last + Vector2(0, 2), q + Vector2(0, 2), ink, 3.0)
+			_line(last, q, Color(GOLD_0 if s < 5 else GOLD_1, fade * lit), 2.0)
+			last = q
+
+## A small black-iron staff falling end-first onto a foe's head.
+func _draw_drop(look: Dictionary, age: float) -> void:
+	var at: Vector2 = Vector2(look.at) + Vector2(0, -22)
+	var fall := float(look.fall)
+	var fade := clampf((float(look.life) - age) / .2, 0.0, 1.0)
+	var drop := 80.0 * (1.0 - clampf(age / fall, 0.0, 1.0)) if age < fall else -3.0 * exp(-12.0 * (age - fall)) * sin((age - fall) * 30.0)
+	if age < fall:
+		# A falling streak above it.
+		_line(at + Vector2(0, -drop - 70.0), at + Vector2(0, -drop - 38.0), Color(GOLD_1, .5), 2.0)
+	_mini_staff(at + Vector2(0, -drop - 38.0), at + Vector2(0, -drop), 5.0, fade)
+	if age >= fall:
+		for q in range(4):
+			var axis := Vector2.from_angle(PI * .25 + PI * .5 * q)
+			var span := (7.0 + 7.0 * minf(1.0, (age - fall) * 8.0)) * (1.0 if q % 2 == 0 else .6)
+			_line(at + Vector2(0, 2), at + axis * span + Vector2(0, 2), Color(INK, .6 * fade), 4.0)
+			_line(at, at + axis * span, Color(GOLD_1, fade), 3.0)
+
+func _mini_staff(a: Vector2, b: Vector2, width: float, alpha: float) -> void:
+	if a.distance_to(b) < 3.0 or alpha <= .02:
+		return
+	var dir := a.direction_to(b)
+	_line(a + Vector2(1, 2), b + Vector2(1, 2), Color(INK, .7 * alpha), width)
+	_line(a, b, Color(IRON_1, alpha), width)
+	_line(a, a + dir * 5.0, Color(GOLD_1, alpha), width)
+	_line(b - dir * 5.0, b, Color(GOLD_1, alpha), width)
+
+## Gold cracks either side of the hold's line: short ticks (1), or ribs
+## slanting back as a fishbone (2). They draw on, flash as they burst.
+func _draw_rift(look: Dictionary, age: float) -> void:
+	var from: Vector2 = look.from
+	var dir: Vector2 = look.dir
+	var length := float(look.length)
+	var side := dir.orthogonal()
+	var fish: bool = look.fish
+	var half := float(look.half)
+	var fade := clampf((float(look.life) - age) / .25, 0.0, 1.0)
+	var grow := clampf(age / .1, 0.0, 1.0)
+	var burst := float(look.burst)
+	var hot := age >= burst and age < burst + .08
+	var ink := Color(INK, .7 * fade)
+	var gold := Color(GOLD_0 if hot else GOLD_1, fade)
+	var rib := Color(GOLD_1, fade)
+	var count := maxi(3, int(length / 22.0))
+	for i in range(count):
+		var u := (i + .5) / count
+		if u > grow:
+			break
+		var root := from + dir * length * u
+		for k in range(2):
+			var s := -1.0 if k == 0 else 1.0
+			var tick: float = (half * .55 if not fish else half * .9) * (1.0 if (i % 2 == 0) == (s > 0) else .75)
+			var out: Vector2 = side * s
+			if fish:
+				out = (side * s - dir * .55).normalized()
+			var tip := root + Vector2(out.x, out.y * SQUASH) * tick
+			# 3 px gold over a 4 px ink shadow: thinner reads as nothing
+			# beside the staff's own flash (weapon-craft: upgrade effects).
+			_line(root + Vector2(0, 2), tip + Vector2(0, 2), ink, 4.0)
+			_line(root, tip, gold, 3.0)
+			if fish:
+				# A fork near the end of each rib.
+				var fork := root.lerp(tip, .6)
+				_line(fork, fork + Vector2(dir.x, dir.y * SQUASH) * 6.0 + Vector2(out.x, out.y * SQUASH) * 4.0, rib, 2.0)
+	if hot:
+		_line(from + Vector2(0, 2), from + dir * length + Vector2(0, 2), Color(INK, .6), 4.0)
+		_line(from, from + dir * length, Color(GOLD_0, .9), 3.0)
+
+## A small staff standing up out of the floor at the line's head, then
+## slamming down along it.
+func _draw_stake(look: Dictionary, age: float) -> void:
+	var at: Vector2 = look.at
+	var dir: Vector2 = look.dir
+	var rise := float(look.rise)
+	var fall := float(look.fall)
+	var fade := clampf((float(look.life) - age) / .2, 0.0, 1.0)
+	var length := 56.0
+	if age < rise:
+		var up := length * maxf(.2, _spring(age))
+		_mini_staff(at, at + Vector2(0, -up), 6.0, 1.0)
+	elif age < rise + .1:
+		_mini_staff(at, at + Vector2(0, -length), 6.0, 1.0)
+	else:
+		var x := clampf((age - rise - .1) / fall, 0.0, 1.0)
+		var ang := lerp_angle(-PI / 2.0, dir.angle(), x * x)
+		_mini_staff(at, at + Vector2.from_angle(ang) * length, 6.0, fade)
+
+## Hairs drifting out in a ring, turning as they go.
+func _draw_puff(look: Dictionary, age: float) -> void:
+	var at: Vector2 = Vector2(look.at) + Vector2(0, -10)
+	var count := int(look.count)
+	var out := float(look.radius) * (1.0 - pow(1.0 - clampf(age / .35, 0.0, 1.0), 3.0))
+	var fade := clampf((float(look.life) - age) / .25, 0.0, 1.0)
+	# A thin gold wind ring the hairs ride on (one shape: a ring of hair).
+	var wind := Color(GOLD_2, .45 * fade)
+	var last := at + Vector2(out, 0)
+	for k in range(1, 33):
+		var a := TAU * k / 32.0
+		var q := at + Vector2(cos(a), sin(a) * SQUASH) * out
+		_line(last, q, wind, 1.0)
+		last = q
+	for i in range(count):
+		var ang := float(look.turn) + TAU * i / count + age * .8
+		var p := at + Vector2(cos(ang), sin(ang) * SQUASH) * out
+		_hair(p, age * 12.0 + i, fade)
+
+func _hair(at: Vector2, turn: float, alpha: float) -> void:
+	# One hair: a bent gold stroke about 9 px long over an ink shadow
+	# (a few loose pixels read as dust at play size).
+	var a := Vector2.from_angle(turn) * 4.5
+	var mid := at + a.orthogonal() * .5
+	var down := Vector2(0, 2)
+	var ink := Color(INK, .6 * alpha)
+	_line(at - a + down, mid + down, ink, 3.0)
+	_line(mid + down, at + a + down, ink, 3.0)
+	var gold := Color(GOLD_1, alpha)
+	_line(at - a, mid, gold, 2.0)
+	_line(mid, at + a, gold, 2.0)
+	_px(at + a, Color(GOLD_0, alpha))
+
+## A small gold clone: pops up, leaps at its foe, strikes, thins away.
+func _draw_mini(look: Dictionary, age: float) -> void:
+	var from: Vector2 = look.from
+	var to: Vector2 = look.to
+	var side := float(look.side)
+	var k := clampf((age - .12) / .2, 0.0, 1.0)
+	var at := from.lerp(to, 1.0 - pow(1.0 - k, 3.0)) + Vector2(0, -18.0 * sin(PI * k))
+	var scale := .75 * (maxf(.3, _spring(age)) if age < .12 else 1.0)   # big enough to read beside the hero
+	var fade := clampf((float(look.life) - age) / .25, 0.0, 1.0)
+	# Its leap leaves a gold line on the arc it flew (one unbroken stroke,
+	# thinning behind): the small clone reads from far off, not only up close.
+	if k > 0.0 and age < .62:
+		var tail := clampf(1.0 - (age - .32) / .3, 0.0, 1.0) if age > .32 else 1.0
+		var last := from + Vector2(0, -12)
+		for c in range(1, 13):
+			var u := k * c / 12.0
+			var q := from.lerp(to, 1.0 - pow(1.0 - u, 3.0)) + Vector2(0, -18.0 * sin(PI * u) - 12.0)
+			_line(last + Vector2(0, 2), q + Vector2(0, 2), Color(INK, .5 * tail * c / 12.0), 3.0)
+			_line(last, q, Color(GOLD_1, .9 * tail * c / 12.0), 2.0)
+			last = q
+	# The hero's own frames in gold (GHOST).
+	var spot := at.round()
+	_out.append_array([4.0, spot.x, spot.y, 0.0, side * 2.0 * scale, 2.0 * scale, 0.0, 0.0,
+		CLONE_TINT.r, CLONE_TINT.g, CLONE_TINT.b, CLONE_TINT.a * fade])
+	var hand := at + Vector2(side * 4.0, -9.0)
+	if age >= .32 and age < .5:
+		var u := clampf((age - .32) / .12, 0.0, 1.0)
+		var dir := from.direction_to(to) if from.distance_to(to) > 1.0 else Vector2(side, 0)
+		var ang := dir.angle() - side * PI / 2.0 + side * PI * (1.0 - pow(1.0 - u, 3.0))
+		var head := at + Vector2(cos(ang), sin(ang) * SQUASH) * 26.0 + Vector2(0, -8)
+		_mini_staff(hand, head, 2.0, fade)
+		var a0 := dir.angle() - side * PI / 2.0
+		var last := at + Vector2(cos(a0), sin(a0) * SQUASH) * 26.0 + Vector2(0, -8)
+		for c in range(1, 11):
+			var w := c / 10.0
+			var a2 := a0 + (ang - a0) * w
+			var p := at + Vector2(cos(a2), sin(a2) * SQUASH) * 26.0 + Vector2(0, -8)
+			_line(last, p, Color(GOLD_1, w * (1.0 - u * .5)))   # unbroken, no dots
+			last = p
+	else:
+		_mini_staff(hand + Vector2(0, 5), hand + Vector2(side * 2.0, -12.0), 2.0, fade)

@@ -1,0 +1,12 @@
+uses GearsmithMove
+
+const EMBER := Color(0.94, 0.62, 0.26, 1.0)
+var api: GearsmithApi
+
+func mod_init(granted: GearsmithApi) -> void:
+	api = granted
+
+func release(_id: String, power: float) -> void:
+	var strength := clampf(power, 0.0, 1.0)
+	var pierce := 1 if strength >= 0.95 else 0
+	api.launch_bolt(api.aim(420.0), 420.0 + 180.0 * strength, 1.2, 0.8 + 0.7 * strength, EMBER, pierce, "hold")

@@ -1,0 +1,24 @@
+trait_name GearsmithMonster
+## What a monster script must have (Mod API 4; a manifest "monsters" entry).
+## Only mod_init is required. One script serves every monster of its role;
+## each monster is a plain dictionary `me` the game hands in and takes back:
+##   id, position, hp, max_hp, boss, wait, move, stunned, blind, shown,
+##   slowed (bool), target {slot, position, alive}
+## plus every field the script put on it before (its own state: any name
+## the game does not use, numbers, vectors, strings, bools). The game keeps
+## the script's fields on the monster, so co-op guests get them and draw.
+## Of the game's fields a script may change wait, move, shown, stunned (up
+## only), stun_pose, velocity and position (a short step; api.walk for a
+## walk that respects walls). Most hooks return the changed `me`.
+## zh: 怪物钩子接收普通字典 me。怪物自定义状态由宿主保留并随联机快照传递。
+
+## Called once with the only object this script may reach.
+## zh: 初始化时收到该脚本唯一的宿主接口。
+@abstract func mod_init(api: GearsmithApi) -> void
+
+## @hook settle(me: Dictionary) -> Dictionary | 怪物生成。 | Monster spawn.
+## @hook update(me: Dictionary, delta: float) -> Dictionary | 房主逐帧更新。 | Update once per frame on the host.
+## @hook interrupt(me: Dictionary) -> Dictionary | 怪物被晕、冻住或击退。 | Interrupted by a stun, freeze or knockback.
+## @hook adjust_damage(me: Dictionary, damage: float, kind: String) -> Dictionary | 通过返回的 me.damage 改变所受伤害。 | Set me.damage to adjust incoming damage.
+## @hook on_death(me: Dictionary) -> Dictionary | 怪物死亡。 | Monster death.
+## @hook draw(me: Dictionary) -> PackedFloat32Array | 各客户端绘制怪物特效。 | Draw monster effects on each client.

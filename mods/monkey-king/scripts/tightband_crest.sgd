@@ -1,0 +1,51 @@
+uses GearsmithSchool
+## 紧箍纹章 (tightband), the school of the official example mod "monkey-king",
+## sandboxed (Mod API 4; the GDScript original is tightband_crest.gd in git
+## history before 2026-11-19). The numbers live here: a mod school has no
+## Balance.CRESTS row.
+##   2  every weapon hit puts a gold band round the enemy; the third band
+##      tightens: BITE_2 % weapon damage and a daze of DAZE_2 s (bosses only
+##      take the damage), and the bands start again
+##   4  a tightening puts a band on the enemies within SPREAD_4 px of it
+##   6  the tightening hits for BITE_6 % and dazes DAZE_6 s
+## The bands are this mod's mark "bands" on the foe (api.foe_set); its
+## school runes and glyphstones inherit official mechanics (the manifest),
+## so nothing else runs here. Cost: one call a weapon hit, only while the
+## tier is woken.
+
+const GOLD := Color("ffd84a")
+const BANDS := 3
+const BITE_2 := 40.0
+const BITE_6 := 80.0
+const DAZE_2 := .5
+const DAZE_6 := 1.0
+const SPREAD_4 := 60.0
+
+var api: GearsmithApi
+
+func mod_init(granted: GearsmithApi) -> void:
+	api = granted
+
+func on_weapon_hit(foe: Dictionary) -> void:
+	if api.school_level() < 2 or float(foe.hp) <= 0:
+		return
+	_band(foe, true)
+
+## One band more on `foe`; the third tightens (`spread`: the 4 tier passes
+## one band on, never in a chain).
+func _band(foe: Dictionary, spread: bool) -> void:
+	var id := int(foe.id)
+	var bands := int(api.foe_get(id, "bands")) + 1
+	if bands < BANDS:
+		api.foe_set(id, "bands", bands)
+		return
+	api.foe_set(id, "bands", 0)
+	var point: Vector2 = foe.position
+	api.ring_fx(point + Vector2(0, -8), 12, GOLD, .6)
+	var six := api.school_level() >= 6
+	api.school_hit(id, (BITE_6 if six else BITE_2) / 100.0)
+	api.daze(id, DAZE_6 if six else DAZE_2)
+	if spread and api.school_level() >= 4:
+		for other in api.foes():
+			if int(other.id) != id and point.distance_to(other.position) < SPREAD_4:
+				_band(other, false)
