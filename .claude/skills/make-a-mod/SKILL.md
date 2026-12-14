@@ -5,6 +5,43 @@ description: The order of work for making a GEARSMITH mod with an AI agent, from
 
 # Making a GEARSMITH mod
 
+## Security first, performance second
+
+These two come before features, looks or feel. A design that cannot meet
+them is changed or dropped.
+
+Security. Mods come from strangers through the Workshop and run on
+players' machines, so the game treats every mod as untrusted and the
+sandbox only gets stricter:
+
+- Use only the documented API. Do not try to get around the sandbox:
+  no obfuscated or encoded code, no tricks to reach files, the network,
+  the scene tree, other mods or other players' data. The game's source
+  scan and sandbox will refuse it, and a mod caught trying is blocked.
+- Ship nothing secret or personal: no keys, tokens, names, paths or
+  machine details in scripts, strings, assets or `reference/`.
+- Stay inside the limits (counts, sizes, damage and heal caps). Do not
+  design around a limit by splitting one thing into many.
+- Do not ask for API that would open files, network, servers or the
+  scene tree to scripts; such requests are declined. Ask for the narrow
+  thing the design needs instead.
+- Reviewing a community mod: read every script and the manifest before
+  merging, and reject anything you cannot read.
+
+Performance. Hooks run every frame or on every hit, with a room full of
+foes and four players in co-op:
+
+- Keep per-frame and per-hit work small: no loops over every foe, the
+  whole item list or the whole map each frame; work out once and keep
+  the result in your state.
+- Draw only what is on screen, with as few commands as the look needs.
+  There is a per-frame instruction and draw budget; a mod over it stops
+  drawing that frame.
+- Keep textures and sounds as small as the pixel style allows; every
+  byte is loaded before the player can play.
+- Test in the busiest fight you can make and watch the frame rate
+  (step 6). If it drops with the mod on and not with it off, fix the mod.
+
 Which skill to read for what:
 
 | task | skill |
