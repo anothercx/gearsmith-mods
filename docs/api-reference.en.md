@@ -8,6 +8,8 @@ Everything a mod script may ask of the game (Mod API 4, sandboxed). The mod gets
 
 [Author guide](../.claude/skills/gearsmith-mod-api/SKILL.md) · [Monkey King example](../mods/monkey-king/) · [JSON](../sdk/gearsmith_api.json)
 
+> Available from the next game update (not live yet): `show_hero`, `hero_anims`, `hero_play`, `figure`, `spawn_monster`, the `9 FIG` draw command, and in the manifest 16 frames per animation, your own animation names, `speeds`, `loops` and weapon-line `figures`. Calling them in the live game fails; check the players' game version before you publish.
+
 ## Performance
 
 - Use named constants for colors and hot-path lookup values.
@@ -37,6 +39,10 @@ Everything a mod script may ask of the game (Mod API 4, sandboxed). The mod gets
 - `hero_unpose() -> void` **(Weapon line)** — Restores the hero pose.
 - `hero_attack_anim() -> void` **(Weapon line)** — Plays the hero's attack frames once.
 - `show_held_weapon(visible: bool) -> void` **(Weapon line)** — Shows or hides the weapon in the hero's hand.
+- `show_hero(visible: bool) -> void` **(Weapon line)** — Shows or hides the hero's body, for a move that draws its own figure (draw_world). Hidden lasts 1.5 seconds from the last call: ask again each frame while the move plays, show it when the move ends. Never hidden while down. Teammates see the same.
+- `hero_anims() -> Array` — The animations the hero's figure has now: [{name, frames, loop}] (the game's idle, run, attack ... and a mod character's own).
+- `hero_play(anim: String, speed: float, frame: int) -> bool` **(Weapon line)** — Plays animation `anim` of the hero's figure instead of standing or running: `speed` 1 at its own beat (up to 4), 0 held on `frame`. Lasts 1.5 seconds from the last call; "" gives the body back at once. False when the figure has no such animation (check hero_anims: the player may wear a character without it) or the hero is down. Teammates see it.
+- `figure(anim: String) -> Dictionary` **(Weapon line)** — This weapon line's figure animation `anim` (manifest "figures"): {id, frames, size}; draw a frame with the FIG op. {} when it has none.
 
 
 ## World
@@ -98,6 +104,7 @@ Everything a mod script may ask of the game (Mod API 4, sandboxed). The mod gets
 - `hurt_hero(slot: int, damage: float, from: Vector2) -> void` **(Monster)** — Applies a monster hit to the specified hero slot.
 - `push_hero(slot: int, velocity: Vector2) -> void` **(Monster)** — Pushes the hero in that slot.
 - `fence_hero(slot: int, center: Vector2, radius: float, squash: float) -> void` **(Monster)** — Keeps the hero of `slot` inside a ground ellipse, on this machine only (call it from update and from draw: each machine holds its own hero).
+- `spawn_monster(id: int, monster: String, at: Vector2, life: float, fields: Dictionary) -> int` **(Monster)** — Asks for a new monster of this mod beside monster `id` (one of this script's kind, alive or dying). `monster` is the manifest id of one of this mod's monsters ("" for the same kind), `at` at most 160 pixels away (moved onto open floor), `life` 0.05 to 1 of that kind's normal life, `fields` the script's own fields to start it with (put on after its settle; read them in update). It appears when the hook returns, awake, and drops nothing. Host only: guests get it from the host. At most 4 from one monster, 2 generations deep, 12 of a mod's spawned monsters alive. Returns the new monster's id, -1 when refused.
 - `label(at: Vector2, key: String, color: Color) -> void` **(Monster)** — A word over the field: `key` from this mod's strings.csv.
 - `warn(hot: bool) -> Color` — The ground's warning colours here: a wind-up (`hot` false) and its last moment (`hot` true); they change with the place so they always read.
 - `game_sound(name: String, db: float, pitch: float) -> void` **(Monster)** — A sound of the game's own fights: swing, heavy, hit, block, clang ...
@@ -125,6 +132,7 @@ A draw hook returns a batch of commands. Write each opcode followed by its param
 - `6 RING x y radius squash turn double alpha baseRGBA runRGBA inkRGBA innerRGBA` — Floor ring with an outline and bright segment
 - `7 ARC x y radius squash from to points width r g b a` — Elliptical ground arc
 - `8 MASK x y w h` — Skip PX, SEG and RING cells inside this rectangle. Clear it with w <= 0
+- `9 FIG id frame x y sx sy turn r g b a` — A frame of the weapon line's figures, feet on whole pixels; sx -1 mirrors, scale 1 or 2 keeps pixels square
 
 ## Part hooks
 

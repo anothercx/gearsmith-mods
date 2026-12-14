@@ -8,6 +8,8 @@
 
 [作者入门](../.claude/skills/gearsmith-mod-api/SKILL.md) · [孙悟空示例](../mods/monkey-king/) · [JSON](../sdk/gearsmith_api.json)
 
+> 下一个游戏更新起可用（还没上线）：`show_hero`、`hero_anims`、`hero_play`、`figure`、`spawn_monster`、绘图命令 `9 FIG`，以及清单里每个动作 16 帧、自定义动作名、`speeds`、`loops`、武器线 `figures`。在已上线的游戏里调用会报错，发布模组前先确认玩家的游戏版本。
+
 ## 沙盒里写得快
 
 - 颜色和热路径中的表格值用命名常量。
@@ -37,6 +39,10 @@
 - `hero_unpose() -> void` **(武器线)** — 恢复主角姿势。
 - `hero_attack_anim() -> void` **(武器线)** — 播放一次主角攻击动画。
 - `show_held_weapon(visible: bool) -> void` **(武器线)** — 显示或隐藏手上的武器。
+- `show_hero(visible: bool) -> void` **(武器线)** — 显示或隐藏主角身体，供招式自己画人物时使用。隐藏从最后一次调用起持续 1.5 秒，招式进行中每帧再调一次，结束时恢复显示。倒地时不隐藏，队友看到的相同。
+- `hero_anims() -> Array` — 返回主角当前造型拥有的动作列表，每项含 name、frames、loop，包括游戏自带的和模组角色自己的动作。
+- `hero_play(anim: String, speed: float, frame: int) -> bool` **(武器线)** — 让主角播放当前造型的 anim 动作，代替站立和跑步。speed 为 1 按动作自己的速度播放，最高 4，为 0 时停在 frame 帧。从最后一次调用起持续 1.5 秒，传空字符串立即交还。造型没有这个动作或主角倒地时返回 false，玩家穿的角色不一定有这个动作，先用 hero_anims 查。队友看到的相同。
+- `figure(anim: String) -> Dictionary` **(武器线)** — 返回本武器线清单 figures 中 anim 动作的 id、帧数和帧尺寸，用 FIG 绘图命令画出某一帧。没有时返回空字典。
 
 
 ## 场景
@@ -98,6 +104,7 @@
 - `hurt_hero(slot: int, damage: float, from: Vector2) -> void` **(怪物)** — 对指定联机席位的英雄结算一次怪物伤害。
 - `push_hero(slot: int, velocity: Vector2) -> void` **(怪物)** — 推开指定席位的英雄。
 - `fence_hero(slot: int, center: Vector2, radius: float, squash: float) -> void` **(怪物)** — 将本机负责的英雄留在地面椭圆内。更新钩子和绘制钩子均可调用。
+- `spawn_monster(id: int, monster: String, at: Vector2, life: float, fields: Dictionary) -> int` **(怪物)** — 在本脚本的怪物 id（活着或正在死亡）旁边生成本模组的一只新怪物。monster 填本模组清单里的怪物 id，留空表示同类。at 距离不超过 160 像素并会移到空地上，life 是该怪物正常生命的 0.05 到 1 倍，fields 是脚本自定义字段的初始值，在新怪物的 settle 之后才放上去，请在 update 里读。新怪物在钩子返回后出现，立即行动，不掉落。只在房主执行，队友由房主同步。每只怪物最多生成 4 只，最多 2 代，每个模组生成的怪物同时最多 12 只活着。返回新怪物编号，被拒绝时返回 -1。
 - `label(at: Vector2, key: String, color: Color) -> void` **(怪物)** — 显示本模组 strings.csv 中的短提示。
 - `warn(hot: bool) -> Color` — 返回当前地点的普通或即将命中的预警色。
 - `game_sound(name: String, db: float, pitch: float) -> void` **(怪物)** — 播放游戏允许的战斗音效，例如 swing、heavy、hit、block、clang。
@@ -125,6 +132,7 @@
 - `6 RING x y radius squash turn double alpha baseRGBA runRGBA inkRGBA innerRGBA` — 有描边和亮段的地面圆环
 - `7 ARC x y radius squash from to points width r g b a` — 地面椭圆弧
 - `8 MASK x y w h` — 排除框内的 PX、SEG、RING 像素，w 不大于 0 时清除
+- `9 FIG id frame x y sx sy turn r g b a` — 武器线 figures 的一帧，脚底对齐整像素；sx 为 -1 时镜像，缩放 1 或 2 保持像素方正
 
 ## 部件钩子
 

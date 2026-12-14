@@ -4,7 +4,7 @@
   "host": {
     "trait": "GearsmithApi",
     "file": "mods_sdk/gearsmith_api.sgd",
-    "sha256": "c6a4c19f7a4c60fe9881f924f70dbb6adc60cb9c5012cf44acc9c4db03f4cbf1",
+    "sha256": "d81eb3a4f57edf9395858f56c417746bfb69ccf56dae916e5a830e4e1cb3acbb",
     "description": {
       "zh": "这是沙盒脚本的宿主接口。使用普通数值、向量、颜色、字符串、数组和字典。敌人和队友用编号引用，时间用秒，坐标用世界像素。清单的 api_version 仍填 3。",
       "en": "Everything a mod script may ask of the game (Mod API 4, sandboxed). The mod gets one object of this kind in mod_init and nothing else: no nodes, no files, no network, no clipboard. Every value in and out is a number, a vector, a colour, a string, an array or a dictionary of those. Foes and teammates are named by an integer id; positions are world pixels; times are seconds. The game clamps every argument (counts, radii, times, damage scales), so a wrong number never breaks a run."
@@ -260,6 +260,83 @@
         "description": {
           "zh": "显示或隐藏手上的武器。",
           "en": "Shows or hides the weapon in the hero's hand."
+        },
+        "group": "the hero",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "show_hero",
+        "parameters": [
+          {
+            "name": "visible",
+            "type": "bool"
+          }
+        ],
+        "returns": "void",
+        "signature": "show_hero(visible: bool) -> void",
+        "description": {
+          "zh": "显示或隐藏主角身体，供招式自己画人物时使用。隐藏从最后一次调用起持续 1.5 秒，招式进行中每帧再调一次，结束时恢复显示。倒地时不隐藏，队友看到的相同。",
+          "en": "Shows or hides the hero's body, for a move that draws its own figure (draw_world). Hidden lasts 1.5 seconds from the last call: ask again each frame while the move plays, show it when the move ends. Never hidden while down. Teammates see the same."
+        },
+        "group": "the hero",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "hero_anims",
+        "parameters": [],
+        "returns": "Array",
+        "signature": "hero_anims() -> Array",
+        "description": {
+          "zh": "返回主角当前造型拥有的动作列表，每项含 name、frames、loop，包括游戏自带的和模组角色自己的动作。",
+          "en": "The animations the hero's figure has now: [{name, frames, loop}] (the game's idle, run, attack ... and a mod character's own)."
+        },
+        "group": "the hero",
+        "allowed_parts": []
+      },
+      {
+        "name": "hero_play",
+        "parameters": [
+          {
+            "name": "anim",
+            "type": "String"
+          },
+          {
+            "name": "speed",
+            "type": "float"
+          },
+          {
+            "name": "frame",
+            "type": "int"
+          }
+        ],
+        "returns": "bool",
+        "signature": "hero_play(anim: String, speed: float, frame: int) -> bool",
+        "description": {
+          "zh": "让主角播放当前造型的 anim 动作，代替站立和跑步。speed 为 1 按动作自己的速度播放，最高 4，为 0 时停在 frame 帧。从最后一次调用起持续 1.5 秒，传空字符串立即交还。造型没有这个动作或主角倒地时返回 false，玩家穿的角色不一定有这个动作，先用 hero_anims 查。队友看到的相同。",
+          "en": "Plays animation `anim` of the hero's figure instead of standing or running: `speed` 1 at its own beat (up to 4), 0 held on `frame`. Lasts 1.5 seconds from the last call; \"\" gives the body back at once. False when the figure has no such animation (check hero_anims: the player may wear a character without it) or the hero is down. Teammates see it."
+        },
+        "group": "the hero",
+        "allowed_parts": [
+          "move"
+        ]
+      },
+      {
+        "name": "figure",
+        "parameters": [
+          {
+            "name": "anim",
+            "type": "String"
+          }
+        ],
+        "returns": "Dictionary",
+        "signature": "figure(anim: String) -> Dictionary",
+        "description": {
+          "zh": "返回本武器线清单 figures 中 anim 动作的 id、帧数和帧尺寸，用 FIG 绘图命令画出某一帧。没有时返回空字典。",
+          "en": "This weapon line's figure animation `anim` (manifest \"figures\"): {id, frames, size}; draw a frame with the FIG op. {} when it has none."
         },
         "group": "the hero",
         "allowed_parts": [
@@ -1258,6 +1335,41 @@
         "description": {
           "zh": "将本机负责的英雄留在地面椭圆内。更新钩子和绘制钩子均可调用。",
           "en": "Keeps the hero of `slot` inside a ground ellipse, on this machine only (call it from update and from draw: each machine holds its own hero)."
+        },
+        "group": "monsters",
+        "allowed_parts": [
+          "monster"
+        ]
+      },
+      {
+        "name": "spawn_monster",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "int"
+          },
+          {
+            "name": "monster",
+            "type": "String"
+          },
+          {
+            "name": "at",
+            "type": "Vector2"
+          },
+          {
+            "name": "life",
+            "type": "float"
+          },
+          {
+            "name": "fields",
+            "type": "Dictionary"
+          }
+        ],
+        "returns": "int",
+        "signature": "spawn_monster(id: int, monster: String, at: Vector2, life: float, fields: Dictionary) -> int",
+        "description": {
+          "zh": "在本脚本的怪物 id（活着或正在死亡）旁边生成本模组的一只新怪物。monster 填本模组清单里的怪物 id，留空表示同类。at 距离不超过 160 像素并会移到空地上，life 是该怪物正常生命的 0.05 到 1 倍，fields 是脚本自定义字段的初始值，在新怪物的 settle 之后才放上去，请在 update 里读。新怪物在钩子返回后出现，立即行动，不掉落。只在房主执行，队友由房主同步。每只怪物最多生成 4 只，最多 2 代，每个模组生成的怪物同时最多 12 只活着。返回新怪物编号，被拒绝时返回 -1。",
+          "en": "Asks for a new monster of this mod beside monster `id` (one of this script's kind, alive or dying). `monster` is the manifest id of one of this mod's monsters (\"\" for the same kind), `at` at most 160 pixels away (moved onto open floor), `life` 0.05 to 1 of that kind's normal life, `fields` the script's own fields to start it with (put on after its settle; read them in update). It appears when the hook returns, awake, and drops nothing. Host only: guests get it from the host. At most 4 from one monster, 2 generations deep, 12 of a mod's spawned monsters alive. Returns the new monster's id, -1 when refused."
         },
         "group": "monsters",
         "allowed_parts": [
@@ -2506,6 +2618,15 @@
         "zh": "排除框内的 PX、SEG、RING 像素，w 不大于 0 时清除",
         "en": "Skip PX, SEG and RING cells inside this rectangle. Clear it with w <= 0"
       }
+    },
+    {
+      "opcode": 9,
+      "name": "FIG",
+      "layout": "id frame x y sx sy turn r g b a",
+      "description": {
+        "zh": "武器线 figures 的一帧，脚底对齐整像素；sx 为 -1 时镜像，缩放 1 或 2 保持像素方正",
+        "en": "A frame of the weapon line's figures, feet on whole pixels; sx -1 mirrors, scale 1 or 2 keeps pixels square"
+      }
     }
   ],
   "performance": [
@@ -2527,7 +2648,7 @@
     }
   ],
   "markdown_sha256": {
-    "docs/modding-api.md": "07deca1c2e91e4550efb7c1bfc742b03cdd14e722ff88b7031ac1c8f7309b5fe",
-    "docs/modding-api.en.md": "e4f3d231e395b21a90494ec4d88d5e0abe010eb854daa43b75e5462094f9f467"
+    "docs/modding-api.md": "673ff80657bda6b66023b69e5ffa5ff805c335a0cd472d3e6dc3320184e90dc1",
+    "docs/modding-api.en.md": "db826a71adce6394673e1705a5adb8a64b0404d48efecdcc8d78c1e017ed9fe7"
   }
 }

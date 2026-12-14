@@ -114,7 +114,7 @@ optional `color` (`rrggbb`) and a 16 x 16 `icon`.
 
 ### `characters`
 `script` (`GearsmithCharacter`, returns `figure()` data), `frames` with at
-least `idle` (also `run`, `attack`, `hurt`), `playable` true/false, optional
+least `idle` (also `run`, `attack`, `hurt`, `kneel`, or names of your own), `playable` true/false, optional
 `passive` `{crest, weapon, numbers...}`. `default_look: "@id"` at the top of
 `content` makes it the hero the mod offers; only one enabled mod may have a
 default look, and the player chooses "set as default hero" or "add to the
@@ -126,6 +126,27 @@ selection" in the mod's settings.
 `idle` (also `run`, `attack`, `hurt`, `stunned`, `dead`). The host runs
 `update`; every machine runs `draw`, so everything a teammate must see has to
 be in the monster's own state dictionary, never in script locals.
+
+### Animations (next game update)
+- `frames` of a character or a monster: 1 to 16 PNGs per animation, at most
+  24 animations. Use the game's names or your own: lower case, starting with a
+  letter, only `a-z`, `0-9` and `_`, at most 24 characters.
+- `speeds` `{anim: frames per second}` (1 to 30) and `loops` `[anim]`. The
+  game's names keep their own speed and looping; your own names play once at
+  6 frames a second unless you say otherwise.
+- The game itself only plays `idle`, `run`, `attack`, `hurt` and `kneel`. Your
+  own animations are played by scripts: a weapon line calls
+  `api.hero_play(anim, speed, frame)`, a monster calls `api.pose`. The player
+  may wear a character without your animation: check `api.hero_anims()`.
+- A weapon line can carry its own figure frames in `figures` (same shape as
+  `frames`, at most 16 animations). While a move plays, call
+  `api.show_hero(false)` every frame and draw `api.figure(anim)` with the
+  `FIG` draw command in `draw_world`. Any character holding the weapon then
+  plays the move, and teammates see it.
+- Keep the game's pixel density: one art pixel is one world pixel, the hero
+  canvas is 16 x 24. Draw at that size. Never shrink a high-resolution
+  picture into the frames: it turns to mush and does not match the world. Use
+  FIG scale 1 or 2 only.
 
 ### `schools`
 `color` (`rrggbb`), `icon`, optional `script` (`GearsmithSchool`) reacting to
